@@ -1,6 +1,12 @@
 (() => {
   const BOOTHS = window.BOOTHS_DATA || [];
+  const ADMIN_EMAIL = window.ADMIN_EMAIL || "hyunmokjo110610@gmail.com";
   const STORAGE_KEY = "trickcal_seco_dec_v1";
+
+  let fbAuth = null;
+  let fbDb = null;
+  let fbEnabled = false;
+  let unsubscribePending = null;
 
   // 구역별 레이아웃 정의 (업로드된 배치도 기준)
   const ZONE_C_GROUPS = [
@@ -34,12 +40,14 @@
     view: "C", // "C" | "B" | "list"
     search: "",
     filters: {
-      hasGoods: false,
       fav: false,
       hideVisited: false
     },
     selectedId: null,
     user: loadUserState(),
+    approvedBooths: {}, // Firestore에서 불러온 관리자 승인 데이터
+    pendingRequests: [], // 관리자 전용 대기 목록
+    adminUser: null,
     transform: { x: 0, y: 0, scale: 1 },
     mapSize: { width: 1000, height: 800 },
     boothPositions: {} // id -> { zone, cx, cy }
@@ -80,8 +88,17 @@
     editArtistInput: document.getElementById("editArtistInput"),
     editSnsInput: document.getElementById("editSnsInput"),
     editGoodsInput: document.getElementById("editGoodsInput"),
+    editNoteInput: document.getElementById("editNoteInput"),
     saveEditBtn: document.getElementById("saveEditBtn"),
     editSavedMsg: document.getElementById("editSavedMsg"),
+    adminLoginBtn: document.getElementById("adminLoginBtn"),
+    adminInboxBtn: document.getElementById("adminInboxBtn"),
+    adminLogoutBtn: document.getElementById("adminLogoutBtn"),
+    pendingBadge: document.getElementById("pendingBadge"),
+    adminModal: document.getElementById("adminModal"),
+    adminAccountLabel: document.getElementById("adminAccountLabel"),
+    adminRequestsList: document.getElementById("adminRequestsList"),
+    closeAdminModalBtn: document.getElementById("closeAdminModalBtn"),
     detailMemoInput: document.getElementById("detailMemoInput"),
     saveMemoBtn: document.getElementById("saveMemoBtn"),
     memoSavedMsg: document.getElementById("memoSavedMsg"),
@@ -99,21 +116,20 @@
         return {
           favorites: parsed.favorites || {},
           visited: parsed.visited || {},
-          memos: parsed.memos || {},
-          customInfo: parsed.customInfo || {}
+          memos: parsed.memos || {}
         };
       }
     } catch (_) {}
-    return { favorites: {}, visited: {}, memos: {}, customInfo: {} };
+    return { favorites: {}, visited: {}, memos: {} };
   }
 
   function getBoothInfo(booth) {
-    const custom = state.user.customInfo[booth.id] || {};
+    const approved = state.approvedBooths[booth.id] || {};
     return {
       ...booth,
-      artist: custom.artist !== undefined ? custom.artist : (booth.artist || ""),
-      sns: custom.sns !== undefined ? custom.sns : (booth.sns || ""),
-      goods: Array.isArray(custom.goods) ? custom.goods : (booth.goods || [])
+      artist: approved.artist !== undefined ? approved.artist : (booth.artist || ""),
+      sns: approved.sns !== undefined ? approved.sns : (booth.sns || ""),
+      goods: Array.isArray(approved.goods) ? approved.goods : (booth.goods || [])
     };
   }
 
@@ -135,7 +151,6 @@
       const inMemo = (state.user.memos[info.id] || "").toLowerCase().includes(q);
       if (!inCode && !inName && !inArtist && !inGoods && !inMemo) return false;
     }
-    if (state.filters.hasGoods && info.goods.length === 0) return false;
     if (state.filters.fav && !state.user.favorites[info.id]) return false;
     if (state.filters.hideVisited && state.user.visited[info.id]) return false;
     return true;
@@ -184,33 +199,62 @@
   }
 
   function renderZoneC(svg, filteredSet) {
-    const cellW = 24;
-    const cellH = 14;
+    const cellW = 26;
+    const cellH = 15;
     const pairGap = 5;
-    const aisleGap = 20;
-    const padX = 28;
-    const padTop = 24;
+    const aisleGap = 22;
+    const padX = 44;
+    const padTop = 36;
     const padBottom = 42;
     const maxNum = 48;
 
     // 각 열의 X 좌표 계산
     const colX = {};
     let curX = padX;
+    const groupBoxes = [];
     ZONE_C_GROUPS.forEach((group, gIdx) => {
+      const gStart = curX;
       group.forEach((colName, cIdx) => {
         colX[colName] = curX;
         curX += cellW;
         if (cIdx < group.length - 1) curX += pairGap;
       });
+      groupBoxes.push({ x: gStart - 3, w: curX - gStart + 4.5 });
       if (gIdx < ZONE_C_GROUPS.length - 1) curX += aisleGap;
     });
 
-    const totalW = curX + padX + 54; // 본부석 공간 여유
+    const totalW = curX + padX + 58; // 본부석 공간 여유
     const totalH = padTop + maxNum * cellH + padBottom;
     state.mapSize = { width: totalW, height: totalH };
     svg.setAttribute("width", totalW);
     svg.setAttribute("height", totalH);
     svg.setAttribute("viewBox", `0 0 ${totalW} ${totalH}`);
+
+    // 흰색 배치도 바탕판
+    svg.appendChild(
+      createSvgEl("rect", {
+        x: 6,
+        y: 6,
+        width: totalW - 12,
+        height: totalH - 12,
+        class: "svg-floor-bg"
+      })
+    );
+
+    // 열 블록 배경 (통로 구분용)
+    const stripLayer = createSvgEl("g");
+    groupBoxes.forEach((box) => {
+      stripLayer.appendChild(
+        createSvgEl("rect", {
+          x: box.x,
+          y: padTop - 4,
+          width: box.w,
+          height: maxNum * cellH + 6.5,
+          class: "svg-block-strip"
+        })
+      );
+    });
+    svg.appendChild(stripLayer);
 
     // 배경 워터마크
     const title = createSvgEl("text", {
@@ -222,8 +266,21 @@
     title.textContent = "청년부스 (C구역)";
     svg.appendChild(title);
 
-    // 기본 격자 부스 그리기 (1~48)
+    // 좌측 번호 눈금 (1, 10, 20, 30, 40, 48)
     const bgLayer = createSvgEl("g");
+    [1, 10, 20, 30, 40, 48].forEach((num) => {
+      const y = padTop + (maxNum - num) * cellH + cellH / 2;
+      const tick = createSvgEl("text", {
+        x: padX - 10,
+        y: y + 3,
+        "text-anchor": "end",
+        class: "svg-num-tick"
+      });
+      tick.textContent = String(num).padStart(2, "0");
+      bgLayer.appendChild(tick);
+    });
+
+    // 기본 격자 부스 그리기 (1~48)
     Object.entries(colX).forEach(([colName, x]) => {
       for (let num = 1; num <= maxNum; num++) {
         const y = padTop + (maxNum - num) * cellH;
@@ -238,31 +295,40 @@
           })
         );
       }
-      // 하단 열 라벨
-      const label = createSvgEl("text", {
+      // 상단 + 하단 열 라벨 (줌인 시에도 위치 파악 용이)
+      const topLabel = createSvgEl("text", {
         x: x + (cellW - 1.5) / 2,
-        y: padTop + maxNum * cellH + 16,
+        y: padTop - 12,
         "text-anchor": "middle",
         class: "svg-line-label"
       });
-      label.textContent = colName;
-      bgLayer.appendChild(label);
+      topLabel.textContent = colName;
+      bgLayer.appendChild(topLabel);
+
+      const bottomLabel = createSvgEl("text", {
+        x: x + (cellW - 1.5) / 2,
+        y: padTop + maxNum * cellH + 18,
+        "text-anchor": "middle",
+        class: "svg-line-label"
+      });
+      bottomLabel.textContent = colName;
+      bgLayer.appendChild(bottomLabel);
     });
 
     // 우측 하단 본부석 표시
-    const hqX = curX + 8;
+    const hqX = curX + 10;
     const hqY = padTop + (maxNum - 6) * cellH;
     bgLayer.appendChild(
       createSvgEl("rect", {
         x: hqX,
         y: hqY,
-        width: 34,
+        width: 38,
         height: 6 * cellH,
         class: "svg-hq-box"
       })
     );
     const hqText = createSvgEl("text", {
-      x: hqX + 17,
+      x: hqX + 19,
       y: hqY + 3 * cellH,
       class: "svg-hq-text"
     });
@@ -294,24 +360,32 @@
   }
 
   function renderZoneB(svg, filteredSet) {
-    const cellW = 14;
-    const cellH = 22;
-    const pairGap = 4;
-    const padLeft = 44;
-    const padRight = 24;
-    const padTop = 24;
-    const padBottom = 28;
+    const cellW = 15;
+    const cellH = 24;
+    const pairGap = 5;
+    const padLeft = 48;
+    const padRight = 48;
+    const padTop = 34;
+    const padBottom = 30;
     const maxNum = 96;
 
     // 각 행의 Y 좌표 계산
     const rowY = {};
     let curY = padTop;
-    ZONE_B_GROUPS.forEach((group) => {
+    const groupBoxes = [];
+    let centerAisleY = 0;
+
+    ZONE_B_GROUPS.forEach((group, idx) => {
+      const gStart = curY;
       group.rows.forEach((rowName, rIdx) => {
         rowY[rowName] = curY;
         curY += cellH;
         if (rIdx < group.rows.length - 1) curY += pairGap;
       });
+      groupBoxes.push({ y: gStart - 3, h: curY - gStart + 4.5 });
+      if (idx === 2) {
+        centerAisleY = curY + group.gapAfter / 2;
+      }
       curY += group.gapAfter;
     });
 
@@ -322,18 +396,69 @@
     svg.setAttribute("height", totalH);
     svg.setAttribute("viewBox", `0 0 ${totalW} ${totalH}`);
 
+    // 흰색 배치도 바탕판
+    svg.appendChild(
+      createSvgEl("rect", {
+        x: 6,
+        y: 6,
+        width: totalW - 12,
+        height: totalH - 12,
+        class: "svg-floor-bg"
+      })
+    );
+
+    // 행 블록 배경 (통로 구분용)
+    const stripLayer = createSvgEl("g");
+    groupBoxes.forEach((box) => {
+      stripLayer.appendChild(
+        createSvgEl("rect", {
+          x: padLeft - 4,
+          y: box.y,
+          width: maxNum * cellW + 6.5,
+          height: box.h,
+          class: "svg-block-strip"
+        })
+      );
+    });
+    svg.appendChild(stripLayer);
+
+    // 중앙 통로 라벨
+    if (centerAisleY) {
+      const aisleText = createSvgEl("text", {
+        x: totalW / 2,
+        y: centerAisleY + 4,
+        "text-anchor": "middle",
+        class: "svg-aisle-label"
+      });
+      aisleText.textContent = "중 앙  통 로";
+      svg.appendChild(aisleText);
+    }
+
     // 배경 워터마크
     const title = createSvgEl("text", {
       x: totalW / 2,
-      y: totalH / 2,
+      y: totalH / 2 - 40,
       "text-anchor": "middle",
       class: "svg-zone-title"
     });
     title.textContent = "지류부스 (B구역)";
     svg.appendChild(title);
 
-    // 기본 격자 부스 그리기 (1~96)
+    // 상단 번호 눈금 (1, 10, 20, ..., 90, 96)
     const bgLayer = createSvgEl("g");
+    [1, 10, 20, 30, 40, 50, 60, 70, 80, 90, 96].forEach((num) => {
+      const x = padLeft + (num - 1) * cellW + cellW / 2;
+      const tick = createSvgEl("text", {
+        x,
+        y: padTop - 12,
+        "text-anchor": "middle",
+        class: "svg-num-tick"
+      });
+      tick.textContent = String(num).padStart(2, "0");
+      bgLayer.appendChild(tick);
+    });
+
+    // 기본 격자 부스 그리기 (1~96)
     Object.entries(rowY).forEach(([rowName, y]) => {
       for (let num = 1; num <= maxNum; num++) {
         const x = padLeft + (num - 1) * cellW;
@@ -348,15 +473,24 @@
           })
         );
       }
-      // 좌측 행 라벨
-      const label = createSvgEl("text", {
+      // 좌측 + 우측 행 라벨
+      const leftLabel = createSvgEl("text", {
         x: padLeft - 10,
         y: y + (cellH - 1.5) / 2 + 4,
         "text-anchor": "end",
         class: "svg-line-label"
       });
-      label.textContent = rowName;
-      bgLayer.appendChild(label);
+      leftLabel.textContent = rowName;
+      bgLayer.appendChild(leftLabel);
+
+      const rightLabel = createSvgEl("text", {
+        x: padLeft + maxNum * cellW + 10,
+        y: y + (cellH - 1.5) / 2 + 4,
+        "text-anchor": "start",
+        class: "svg-line-label"
+      });
+      rightLabel.textContent = rowName;
+      bgLayer.appendChild(rightLabel);
     });
     svg.appendChild(bgLayer);
 
@@ -386,7 +520,6 @@
   function buildBoothSvgGroup(booth, x, y, w, h, isVisible) {
     const info = getBoothInfo(booth);
     const classes = ["booth-group"];
-    if (info.goods.length > 0) classes.push("has-goods");
     if (state.user.favorites[booth.id]) classes.push("is-fav");
     if (state.user.visited[booth.id]) classes.push("is-visited");
     if (state.selectedId === booth.id) classes.push("is-selected");
@@ -396,6 +529,10 @@
       class: classes.join(" "),
       "data-booth-id": booth.id
     });
+
+    const titleEl = createSvgEl("title");
+    titleEl.textContent = `[${info.displayCode}] ${info.name}`;
+    g.appendChild(titleEl);
 
     const rect = createSvgEl("rect", {
       x,
@@ -488,7 +625,7 @@
       el.detailArtist.textContent = booth.artist;
       el.detailArtist.classList.remove("is-empty");
     } else {
-      el.detailArtist.textContent = "미등록 (직접 입력 가능)";
+      el.detailArtist.textContent = "미등록";
       el.detailArtist.classList.add("is-empty");
     }
 
@@ -527,7 +664,7 @@
     // 파는 굿즈 목록
     el.detailGoodsList.innerHTML = "";
     if (booth.goods.length === 0) {
-      el.detailGoodsList.innerHTML = `<li class="empty-goods">아직 굿즈 정보가 등록되지 않았습니다. '정보 수정'을 눌러 직접 입력할 수 있습니다.</li>`;
+      el.detailGoodsList.innerHTML = `<li class="empty-goods">아직 등록된 굿즈가 없습니다. '정보 수정 제보'로 알려주세요!</li>`;
     } else {
       booth.goods.forEach((g) => {
         const li = document.createElement("li");
@@ -537,11 +674,12 @@
       });
     }
 
-    // 수정 폼 채우기 (기본 닫힘)
+    // 수정 제보 폼 채우기 (기본 닫힘)
     el.editFormBlock.classList.add("hidden");
     el.editArtistInput.value = booth.artist;
     el.editSnsInput.value = booth.sns;
     el.editGoodsInput.value = booth.goods.join(", ");
+    if (el.editNoteInput) el.editNoteInput.value = "";
     el.editSavedMsg.textContent = "";
 
     // 메모
@@ -793,23 +931,83 @@
       el.editFormBlock.classList.toggle("hidden");
     });
 
-    el.saveEditBtn.addEventListener("click", () => {
+    el.saveEditBtn.addEventListener("click", async () => {
       if (!state.selectedId) return;
+      if (!fbEnabled || !fbDb) {
+        alert("관리자 승인 기능을 사용하려면 data/firebase-config.js에 Firebase 설정을 먼저 입력해야 합니다.");
+        return;
+      }
+
+      const rawBooth = BOOTHS.find((b) => b.id === state.selectedId);
+      if (!rawBooth) return;
+
       const artist = el.editArtistInput.value.trim();
       const sns = el.editSnsInput.value.trim();
       const goods = el.editGoodsInput.value
         .split(/[\n,]+/)
         .map((s) => s.trim())
         .filter(Boolean);
+      const note = el.editNoteInput ? el.editNoteInput.value.trim() : "";
 
-      state.user.customInfo[state.selectedId] = { artist, sns, goods };
-      saveUserState();
-      selectBooth(state.selectedId);
-      refreshAll();
-      el.editSavedMsg.textContent = "저장되었습니다!";
-      setTimeout(() => {
-        if (el.editSavedMsg) el.editSavedMsg.textContent = "";
-      }, 2000);
+      if (!artist && !sns && goods.length === 0) {
+        alert("작가 이름, SNS, 굿즈 중 최소 한 가지는 입력해 주세요.");
+        return;
+      }
+
+      el.saveEditBtn.disabled = true;
+      try {
+        await fbDb.collection("edit_requests").add({
+          boothId: rawBooth.id,
+          boothCode: rawBooth.displayCode,
+          boothName: rawBooth.name,
+          artist,
+          sns,
+          goods,
+          note,
+          status: "pending",
+          createdAt: firebase.firestore.FieldValue.serverTimestamp()
+        });
+        el.editSavedMsg.textContent = "제보가 접수되었습니다! 관리자 승인 후 반영됩니다.";
+        setTimeout(() => {
+          el.editFormBlock.classList.add("hidden");
+          el.editSavedMsg.textContent = "";
+        }, 2000);
+      } catch (err) {
+        alert("제보 전송 중 오류가 발생했습니다: " + err.message);
+      } finally {
+        el.saveEditBtn.disabled = false;
+      }
+    });
+
+    el.adminLoginBtn.addEventListener("click", async () => {
+      if (!fbEnabled || !fbAuth) {
+        alert("data/firebase-config.js에 Firebase 설정을 입력한 뒤 사용할 수 있습니다.");
+        return;
+      }
+      try {
+        const provider = new firebase.auth.GoogleAuthProvider();
+        provider.setCustomParameters({ prompt: "select_account" });
+        await fbAuth.signInWithPopup(provider);
+      } catch (err) {
+        alert("로그인 실패: " + err.message);
+      }
+    });
+
+    el.adminLogoutBtn.addEventListener("click", async () => {
+      if (fbAuth) await fbAuth.signOut();
+    });
+
+    el.adminInboxBtn.addEventListener("click", () => {
+      renderAdminRequests();
+      el.adminModal.classList.remove("hidden");
+    });
+
+    el.closeAdminModalBtn.addEventListener("click", () => {
+      el.adminModal.classList.add("hidden");
+    });
+
+    el.adminModal.addEventListener("click", (e) => {
+      if (e.target === el.adminModal) el.adminModal.classList.add("hidden");
     });
 
     el.saveMemoBtn.addEventListener("click", () => {
@@ -827,10 +1025,157 @@
     });
   }
 
+  // ================= Firebase 초기화 & 관리자 승인 =================
+  function initFirebase() {
+    const cfg = window.FIREBASE_CONFIG;
+    if (!cfg || !cfg.apiKey || typeof firebase === "undefined") {
+      return;
+    }
+
+    try {
+      if (!firebase.apps.length) {
+        firebase.initializeApp(cfg);
+      }
+      fbAuth = firebase.auth();
+      fbDb = firebase.firestore();
+      fbEnabled = true;
+
+      // 승인된 부스 정보 실시간 구독 (모든 사용자에게 표시)
+      fbDb.collection("approved_booths").onSnapshot((snap) => {
+        const next = {};
+        snap.forEach((doc) => {
+          next[doc.id] = doc.data();
+        });
+        state.approvedBooths = next;
+        refreshAll();
+        if (state.selectedId) selectBooth(state.selectedId);
+      });
+
+      // 관리자 인증 상태 감시
+      fbAuth.onAuthStateChanged(async (user) => {
+        if (user && user.email !== ADMIN_EMAIL) {
+          alert(`관리자 계정(${ADMIN_EMAIL})만 로그인할 수 있습니다.`);
+          await fbAuth.signOut();
+          return;
+        }
+        state.adminUser = user || null;
+        updateAdminUi();
+      });
+    } catch (err) {
+      console.warn("Firebase 초기화 실패:", err);
+    }
+  }
+
+  function updateAdminUi() {
+    const isAdmin = !!(state.adminUser && state.adminUser.email === ADMIN_EMAIL);
+    el.adminLoginBtn.classList.toggle("hidden", isAdmin);
+    el.adminInboxBtn.classList.toggle("hidden", !isAdmin);
+    el.adminLogoutBtn.classList.toggle("hidden", !isAdmin);
+
+    if (unsubscribePending) {
+      unsubscribePending();
+      unsubscribePending = null;
+    }
+
+    if (isAdmin && fbDb) {
+      el.adminAccountLabel.textContent = `관리자: ${state.adminUser.email}`;
+      unsubscribePending = fbDb
+        .collection("edit_requests")
+        .where("status", "==", "pending")
+        .onSnapshot((snap) => {
+          const list = [];
+          snap.forEach((doc) => {
+            list.push({ reqId: doc.id, ...doc.data() });
+          });
+          state.pendingRequests = list;
+          el.pendingBadge.textContent = String(list.length);
+          if (!el.adminModal.classList.contains("hidden")) {
+            renderAdminRequests();
+          }
+        });
+    } else {
+      state.pendingRequests = [];
+      el.pendingBadge.textContent = "0";
+      el.adminModal.classList.add("hidden");
+    }
+  }
+
+  function renderAdminRequests() {
+    const container = el.adminRequestsList;
+    container.innerHTML = "";
+    if (state.pendingRequests.length === 0) {
+      container.innerHTML = `<div class="empty-goods">대기 중인 수정 제보가 없습니다.</div>`;
+      return;
+    }
+
+    state.pendingRequests.forEach((req) => {
+      const card = document.createElement("div");
+      card.className = "req-card";
+      const goodsText = Array.isArray(req.goods) && req.goods.length > 0 ? req.goods.join(", ") : "(없음)";
+      const noteText = req.note ? `<div><strong>제보 메모:</strong> ${escapeHtml(req.note)}</div>` : "";
+      card.innerHTML = `
+        <div class="req-card-head">
+          <span class="req-booth-title">[${escapeHtml(req.boothCode || req.boothId)}] ${escapeHtml(req.boothName || "")}</span>
+          <span class="req-meta">대기중</span>
+        </div>
+        <div class="req-diff">
+          <div><strong>작가 이름:</strong> ${escapeHtml(req.artist || "(없음)")}</div>
+          <div><strong>SNS:</strong> ${escapeHtml(req.sns || "(없음)")}</div>
+          <div><strong>파는 굿즈:</strong> ${escapeHtml(goodsText)}</div>
+          ${noteText}
+        </div>
+        <div class="req-actions">
+          <button type="button" class="btn-reject">반려</button>
+          <button type="button" class="btn-approve">승인 및 반영</button>
+        </div>
+      `;
+
+      card.querySelector(".btn-approve").addEventListener("click", () => approveRequest(req));
+      card.querySelector(".btn-reject").addEventListener("click", () => rejectRequest(req.reqId));
+      container.appendChild(card);
+    });
+  }
+
+  async function approveRequest(req) {
+    if (!fbDb || !state.adminUser) return;
+    try {
+      const batch = fbDb.batch();
+      const boothRef = fbDb.collection("approved_booths").doc(req.boothId);
+      batch.set(boothRef, {
+        artist: req.artist || "",
+        sns: req.sns || "",
+        goods: Array.isArray(req.goods) ? req.goods : [],
+        updatedAt: firebase.firestore.FieldValue.serverTimestamp(),
+        approvedBy: state.adminUser.email
+      });
+      const reqRef = fbDb.collection("edit_requests").doc(req.reqId);
+      batch.update(reqRef, {
+        status: "approved",
+        reviewedAt: firebase.firestore.FieldValue.serverTimestamp()
+      });
+      await batch.commit();
+    } catch (err) {
+      alert("승인 처리 실패: " + err.message);
+    }
+  }
+
+  async function rejectRequest(reqId) {
+    if (!fbDb || !state.adminUser) return;
+    try {
+      await fbDb.collection("edit_requests").doc(reqId).update({
+        status: "rejected",
+        reviewedAt: firebase.firestore.FieldValue.serverTimestamp()
+      });
+    } catch (err) {
+      alert("반려 처리 실패: " + err.message);
+    }
+  }
+
   // 초기화
   function init() {
     bindEvents();
     setupPanAndZoom();
+    initFirebase();
     updateStats();
     switchView("C", true);
   }

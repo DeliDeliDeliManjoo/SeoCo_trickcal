@@ -27,6 +27,11 @@
             <span class="stat-label">찜</span>
             <strong id="favCount">0</strong>
           </div>
+          <button type="button" id="adminLoginBtn" class="admin-btn">관리자 로그인</button>
+          <button type="button" id="adminInboxBtn" class="admin-btn admin-inbox-btn hidden">
+            승인함 <span id="pendingBadge" class="pending-badge">0</span>
+          </button>
+          <button type="button" id="adminLogoutBtn" class="admin-btn admin-logout-btn hidden">로그아웃</button>
         </div>
       </div>
 
@@ -61,7 +66,6 @@
         </div>
 
         <div class="filter-chips">
-          <button type="button" class="chip" data-filter="hasGoods">굿즈 있음</button>
           <button type="button" class="chip" data-filter="fav">★ 찜한 부스</button>
           <button type="button" class="chip" data-filter="hideVisited">미방문만</button>
         </div>
@@ -74,8 +78,7 @@
       <section class="map-section" id="mapSection">
         <div class="map-toolbar">
           <div class="legend">
-            <span class="legend-item"><i class="dot dot-trickcal"></i>트릭컬</span>
-            <span class="legend-item"><i class="dot dot-goods"></i>굿즈 등록</span>
+            <span class="legend-item"><i class="dot dot-trickcal"></i>트릭컬 부스</span>
             <span class="legend-item"><i class="dot dot-fav"></i>찜</span>
             <span class="legend-item"><i class="dot dot-visited"></i>방문완료</span>
           </div>
@@ -142,14 +145,15 @@
           <div class="detail-block">
             <div class="block-title-row">
               <h3>파는 굿즈</h3>
-              <button type="button" id="toggleEditBtn" class="edit-toggle-btn">정보 수정</button>
+              <button type="button" id="toggleEditBtn" class="edit-toggle-btn">정보 수정 제보</button>
             </div>
             <ul class="goods-list" id="detailGoodsList"></ul>
           </div>
 
-          <!-- 사용자 직접 정보 입력/수정 폼 -->
+          <!-- 사용자 정보 수정 제보 폼 (관리자 승인 후 반영) -->
           <div class="detail-block edit-form hidden" id="editFormBlock">
-            <h3>부스 정보 직접 입력 (내 브라우저에 저장)</h3>
+            <h3>정보 수정 제보하기</h3>
+            <p class="edit-notice">제보하신 내용은 관리자(hyunmokjo110610) 확인 및 승인 후 지도에 반영됩니다.</p>
             <label class="field-label">
               작가 이름
               <input type="text" id="editArtistInput" placeholder="예: 홍길동" />
@@ -162,9 +166,13 @@
               파는 굿즈 (쉼표 또는 줄바꿈으로 구분)
               <textarea id="editGoodsInput" rows="3" placeholder="예: 아크릴 스탠드, 코롯토, 스티커"></textarea>
             </label>
+            <label class="field-label">
+              제보 메모 / 출처 링크 (선택)
+              <input type="text" id="editNoteInput" placeholder="예: 코믹인포 또는 X 인포 링크" />
+            </label>
             <div class="memo-footer">
               <span class="memo-saved-msg" id="editSavedMsg"></span>
-              <button type="button" id="saveEditBtn" class="save-memo-btn">정보 저장</button>
+              <button type="button" id="saveEditBtn" class="save-memo-btn">승인 요청 보내기</button>
             </div>
           </div>
 
@@ -181,6 +189,26 @@
     </main>
   </div>
 
+  <!-- 관리자 승인함 모달 -->
+  <div class="modal-backdrop hidden" id="adminModal">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div>
+          <h2>관리자 승인함</h2>
+          <p class="modal-sub" id="adminAccountLabel"></p>
+        </div>
+        <button type="button" id="closeAdminModalBtn" class="close-detail-btn" aria-label="닫기">✕</button>
+      </div>
+      <div class="modal-body" id="adminRequestsList"></div>
+    </div>
+  </div>
+
+  <!-- Firebase SDK (Compat) -->
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+
+  <script src="data/firebase-config.js"></script>
   <script src="data/booths.js"></script>
   <script src="app.js"></script>
 </body>

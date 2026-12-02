@@ -118,6 +118,158 @@ html, body {
   color: var(--fav-color);
 }
 
+.admin-btn {
+  border: 1px solid var(--border);
+  background: var(--surface-alt);
+  color: var(--text);
+  font-size: 11px;
+  font-weight: 700;
+  font-family: inherit;
+  padding: 4px 9px;
+  border-radius: 999px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.admin-inbox-btn {
+  background: #eff6ff;
+  border-color: #93c5fd;
+  color: #1d4ed8;
+}
+
+.pending-badge {
+  display: inline-block;
+  background: #ef4444;
+  color: #fff;
+  border-radius: 999px;
+  padding: 0 5px;
+  font-size: 10px;
+  margin-left: 2px;
+}
+
+.edit-notice {
+  margin: 0;
+  font-size: 11.5px;
+  color: var(--text-muted);
+  line-height: 1.4;
+}
+
+/* 관리자 모달 */
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.5);
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+.modal-card {
+  background: var(--surface);
+  border-radius: 16px;
+  width: 100%;
+  max-width: 560px;
+  max-height: 82dvh;
+  display: flex;
+  flex-direction: column;
+  box-shadow: var(--shadow-lg);
+  overflow: hidden;
+}
+
+.modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 18px;
+  border-bottom: 1px solid var(--border);
+}
+
+.modal-header h2 {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 800;
+}
+
+.modal-sub {
+  margin: 2px 0 0;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.modal-body {
+  padding: 14px 18px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.req-card {
+  border: 1.5px solid var(--border);
+  border-radius: 12px;
+  padding: 12px;
+  background: var(--bg);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.req-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.req-booth-title {
+  font-size: 14px;
+  font-weight: 800;
+}
+
+.req-meta {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.req-diff {
+  font-size: 12.5px;
+  line-height: 1.5;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 8px 10px;
+}
+
+.req-actions {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+}
+
+.btn-approve {
+  border: none;
+  background: #10b981;
+  color: #fff;
+  font-weight: 700;
+  font-size: 12px;
+  padding: 6px 12px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.btn-reject {
+  border: 1px solid #fca5a5;
+  background: #fef2f2;
+  color: #b91c1c;
+  font-weight: 700;
+  font-size: 12px;
+  padding: 6px 12px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
 /* 검색 */
 .search-row {
   margin-bottom: 8px;
@@ -346,7 +498,7 @@ html, body {
   position: relative;
   flex: 1;
   overflow: hidden;
-  background: #ede9de;
+  background: #e2e8f0;
   touch-action: none;
   cursor: grab;
   user-select: none;
@@ -380,35 +532,64 @@ html, body {
 }
 
 /* SVG 부스 스타일 */
+.svg-floor-bg {
+  fill: #ffffff;
+  stroke: #cbd5e1;
+  stroke-width: 1.5;
+  rx: 12;
+}
+
+.svg-block-strip {
+  fill: #f8fafc;
+  stroke: #e2e8f0;
+  stroke-width: 1;
+  rx: 4;
+}
+
 .svg-bg-cell {
-  fill: #dbe2ea;
+  fill: #eef2f6;
   stroke: #cbd5e1;
   stroke-width: 0.6;
 }
 
 .svg-line-label {
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 800;
-  fill: #475569;
+  fill: #334155;
+  font-family: 'Noto Sans KR', sans-serif;
+}
+
+.svg-num-tick {
+  font-size: 10px;
+  font-weight: 700;
+  fill: #64748b;
+  font-family: 'Noto Sans KR', sans-serif;
+}
+
+.svg-aisle-label {
+  font-size: 13px;
+  font-weight: 800;
+  fill: #64748b;
+  letter-spacing: 0.25em;
   font-family: 'Noto Sans KR', sans-serif;
 }
 
 .svg-zone-title {
-  font-size: 28px;
+  font-size: 32px;
   font-weight: 800;
-  fill: rgba(71, 85, 105, 0.14);
+  fill: rgba(15, 23, 42, 0.06);
   font-family: 'Noto Sans KR', sans-serif;
   pointer-events: none;
 }
 
 .svg-hq-box {
   fill: #f59e0b;
-  rx: 4;
+  rx: 6;
 }
 
 .svg-hq-text {
   fill: #fff;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 800;
   text-anchor: middle;
   dominant-baseline: central;
@@ -419,43 +600,45 @@ html, body {
 }
 
 .booth-rect {
-  fill: #fde047;
-  stroke: #a16207;
-  stroke-width: 1.2;
-  rx: 2.5;
+  fill: #facc15;
+  stroke: #92400e;
+  stroke-width: 1.8;
+  rx: 3;
+  filter: drop-shadow(0 1px 2px rgba(146, 64, 14, 0.28));
   transition: opacity 0.15s, stroke-width 0.15s;
 }
 
-.booth-group.has-goods .booth-rect {
-  fill: #fb923c;
-  stroke: #9a3412;
+.booth-group:hover .booth-rect {
+  fill: #fde047;
+  stroke-width: 2.2;
 }
 
 .booth-group.is-fav .booth-rect {
   fill: #f472b6;
   stroke: #9d174d;
-  stroke-width: 1.6;
+  stroke-width: 2;
+  filter: drop-shadow(0 1px 3px rgba(157, 23, 77, 0.35));
 }
 
 .booth-group.is-visited .booth-rect {
-  fill: #6ee7b7;
-  stroke: #047857;
-  opacity: 0.78;
+  fill: #34d399;
+  stroke: #065f46;
+  opacity: 0.85;
 }
 
 .booth-group.is-selected .booth-rect {
   stroke: #2563eb;
-  stroke-width: 2.8;
-  filter: drop-shadow(0 0 4px rgba(37, 99, 235, 0.65));
+  stroke-width: 3.2;
+  filter: drop-shadow(0 0 6px rgba(37, 99, 235, 0.75));
 }
 
 .booth-group.is-dimmed {
-  opacity: 0.16;
+  opacity: 0.14;
   pointer-events: none;
 }
 
 .booth-label {
-  font-size: 7.5px;
+  font-size: 8.5px;
   font-weight: 800;
   fill: #1e293b;
   text-anchor: middle;
