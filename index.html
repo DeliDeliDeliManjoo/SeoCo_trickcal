@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>12월 서울 코믹페스티벌 — 트릭컬 부스 지도</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- 상단 헤더 -->
+    <header class="app-header">
+      <div class="header-top">
+        <div class="brand">
+          <span class="brand-badge">12월 서코</span>
+          <h1>트릭컬 부스 지도</h1>
+        </div>
+        <div class="header-stats" id="headerStats">
+          <div class="stat-pill" title="방문 완료 / 전체 트릭컬 부스">
+            <span class="stat-label">방문</span>
+            <strong id="visitedCount">0 / 86</strong>
+          </div>
+          <div class="stat-pill fav-pill" title="찜한 부스 수">
+            <span class="stat-label">찜</span>
+            <strong id="favCount">0</strong>
+          </div>
+        </div>
+      </div>
+
+      <!-- 검색 & 필터 -->
+      <div class="search-row">
+        <div class="search-box">
+          <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="11" cy="11" r="8"></circle>
+            <path d="m21 21-4.3-4.3"></path>
+          </svg>
+          <input
+            type="search"
+            id="searchInput"
+            placeholder="부스 번호(예: CC 15), 부스명, 굿즈 검색..."
+            autocomplete="off"
+          />
+          <button type="button" id="clearSearchBtn" class="clear-btn hidden" aria-label="검색어 지우기">✕</button>
+        </div>
+      </div>
+
+      <div class="controls-row">
+        <div class="zone-tabs" role="tablist">
+          <button type="button" class="tab-btn active" data-view="C" role="tab">
+            청년부스 <span class="tab-count" id="countZoneC">59</span>
+          </button>
+          <button type="button" class="tab-btn" data-view="B" role="tab">
+            지류부스 <span class="tab-count" id="countZoneB">27</span>
+          </button>
+          <button type="button" class="tab-btn" data-view="list" role="tab">
+            목록 <span class="tab-count" id="countFiltered">86</span>
+          </button>
+        </div>
+
+        <div class="filter-chips">
+          <button type="button" class="chip" data-filter="hasGoods">굿즈 있음</button>
+          <button type="button" class="chip" data-filter="fav">★ 찜한 부스</button>
+          <button type="button" class="chip" data-filter="hideVisited">미방문만</button>
+        </div>
+      </div>
+    </header>
+
+    <!-- 메인 영역 -->
+    <main class="main-area">
+      <!-- 지도 뷰 -->
+      <section class="map-section" id="mapSection">
+        <div class="map-toolbar">
+          <div class="legend">
+            <span class="legend-item"><i class="dot dot-trickcal"></i>트릭컬</span>
+            <span class="legend-item"><i class="dot dot-goods"></i>굿즈 등록</span>
+            <span class="legend-item"><i class="dot dot-fav"></i>찜</span>
+            <span class="legend-item"><i class="dot dot-visited"></i>방문완료</span>
+          </div>
+          <div class="zoom-controls">
+            <button type="button" id="zoomOutBtn" aria-label="축소">−</button>
+            <span id="zoomLabel">100%</span>
+            <button type="button" id="zoomInBtn" aria-label="확대">+</button>
+            <button type="button" id="zoomResetBtn" class="reset-btn">초기화</button>
+          </div>
+        </div>
+
+        <div class="map-viewport" id="mapViewport">
+          <div class="map-canvas" id="mapCanvas">
+            <svg id="boothMapSvg" xmlns="http://www.w3.org/2000/svg"></svg>
+          </div>
+          <div class="map-hint" id="mapHint">드래그하여 이동 · 휠/두 손가락으로 확대 · 노란 부스를 눌러 상세 보기</div>
+        </div>
+      </section>
+
+      <!-- 목록 뷰 -->
+      <section class="list-section hidden" id="listSection">
+        <div class="list-container" id="boothListContainer"></div>
+      </section>
+
+      <!-- 상세 패널 (모바일 바텀시트 / 데스크톱 우측 패널) -->
+      <aside class="detail-panel hidden" id="detailPanel" aria-live="polite">
+        <div class="detail-handle" id="detailHandle"></div>
+        <div class="detail-header">
+          <div>
+            <div class="detail-badges">
+              <span class="zone-badge" id="detailZoneBadge">C구역</span>
+              <span class="code-badge" id="detailCode">CC 15-16</span>
+            </div>
+            <h2 id="detailName">부스명</h2>
+          </div>
+          <button type="button" id="closeDetailBtn" class="close-detail-btn" aria-label="닫기">✕</button>
+        </div>
+
+        <div class="detail-actions">
+          <button type="button" id="toggleFavBtn" class="action-btn fav-btn">★ 찜하기</button>
+          <button type="button" id="toggleVisitedBtn" class="action-btn visited-btn">✔ 방문 완료</button>
+          <button type="button" id="focusMapBtn" class="action-btn map-focus-btn">지도에서 보기</button>
+        </div>
+
+        <div class="detail-body">
+          <!-- 부스 / 작가 / SNS 기본 정보 -->
+          <div class="detail-block info-card">
+            <div class="info-row">
+              <span class="info-label">부스 이름</span>
+              <span class="info-value" id="detailBoothNameText">-</span>
+            </div>
+            <div class="info-row">
+              <span class="info-label">작가 이름</span>
+              <span class="info-value" id="detailArtist">-</span>
+            </div>
+            <div class="info-row">
+              <span class="info-label">작가 SNS</span>
+              <span class="info-value" id="detailSns">-</span>
+            </div>
+            <div class="quick-search-row" id="quickSearchRow"></div>
+          </div>
+
+          <!-- 파는 굿즈 -->
+          <div class="detail-block">
+            <div class="block-title-row">
+              <h3>파는 굿즈</h3>
+              <button type="button" id="toggleEditBtn" class="edit-toggle-btn">정보 수정</button>
+            </div>
+            <ul class="goods-list" id="detailGoodsList"></ul>
+          </div>
+
+          <!-- 사용자 직접 정보 입력/수정 폼 -->
+          <div class="detail-block edit-form hidden" id="editFormBlock">
+            <h3>부스 정보 직접 입력 (내 브라우저에 저장)</h3>
+            <label class="field-label">
+              작가 이름
+              <input type="text" id="editArtistInput" placeholder="예: 홍길동" />
+            </label>
+            <label class="field-label">
+              작가 SNS 주소
+              <input type="url" id="editSnsInput" placeholder="https://x.com/..." />
+            </label>
+            <label class="field-label">
+              파는 굿즈 (쉼표 또는 줄바꿈으로 구분)
+              <textarea id="editGoodsInput" rows="3" placeholder="예: 아크릴 스탠드, 코롯토, 스티커"></textarea>
+            </label>
+            <div class="memo-footer">
+              <span class="memo-saved-msg" id="editSavedMsg"></span>
+              <button type="button" id="saveEditBtn" class="save-memo-btn">정보 저장</button>
+            </div>
+          </div>
+
+          <div class="detail-block">
+            <h3>내 메모 / 현장 기록</h3>
+            <textarea id="detailMemoInput" rows="2" placeholder="재고 상황, 선입금 번호 등을 적어두세요..."></textarea>
+            <div class="memo-footer">
+              <span class="memo-saved-msg" id="memoSavedMsg"></span>
+              <button type="button" id="saveMemoBtn" class="save-memo-btn">메모 저장</button>
+            </div>
+          </div>
+        </div>
+      </aside>
+    </main>
+  </div>
+
+  <script src="data/booths.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
