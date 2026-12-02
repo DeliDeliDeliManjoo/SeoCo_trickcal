@@ -7,5 +7,5 @@
 - `styles.css`: 반응형 UI, SVG 지도 및 관리자 승인함 모달 스타일
 - `app.js`: SVG 지도 렌더링, 줌/드래그, 검색·필터, Firebase 실시간 승인 로직
 - `data/booths.js`: 기본 트릭컬 부스 86개 데이터
-- `data/firebase-config.js`: 관리자 이메일(`hyunmokjo110610@gmail.com`) 및 Firebase 설정
+- `data/firebase-config.js`: 관리자 이메일 및 Firebase 설정
 - `firestore.rules`: Firestore 보안 규칙 (관리자 계정만 승인·반영 가능)
