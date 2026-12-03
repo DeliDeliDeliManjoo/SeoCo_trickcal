@@ -58,7 +58,7 @@
             청년부스 <span class="tab-count" id="countZoneC">59</span>
           </button>
           <button type="button" class="tab-btn" data-view="B" role="tab">
-            지류부스 <span class="tab-count" id="countZoneB">27</span>
+            전문부스 <span class="tab-count" id="countZoneB">27</span>
           </button>
           <button type="button" class="tab-btn" data-view="list" role="tab">
             목록 <span class="tab-count" id="countFiltered">86</span>
@@ -201,7 +201,10 @@
           <h2>관리자 승인함</h2>
           <p class="modal-sub" id="adminAccountLabel"></p>
         </div>
-        <button type="button" id="closeAdminModalBtn" class="close-detail-btn" aria-label="닫기">✕</button>
+        <div class="modal-header-actions">
+          <button type="button" id="backupDataBtn" class="backup-btn">데이터 백업</button>
+          <button type="button" id="closeAdminModalBtn" class="close-detail-btn" aria-label="닫기">✕</button>
+        </div>
       </div>
       <div class="modal-body" id="adminRequestsList"></div>
     </div>
@@ -212,8 +215,8 @@
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 
-  <script src="data/firebase-config.js"></script>
-  <script src="data/booths.js"></script>
-  <script src="app.js?v=2"></script>
+  <script src="data/firebase-config.js?v=5"></script>
+  <script src="data/booths.js?v=5"></script>
+  <script src="app.js?v=5"></script>
 </body>
 </html>

@@ -1,7 +1,13 @@
 (() => {
   const BOOTHS = window.BOOTHS_DATA || [];
-  const ADMIN_EMAIL = window.ADMIN_EMAIL || "hyunmokjo110610@gmail.com";
+  const ADMIN_EMAILS = Array.isArray(window.ADMIN_EMAILS)
+    ? window.ADMIN_EMAILS
+    : [window.ADMIN_EMAIL || "hyunmokjo110610@gmail.com"];
   const STORAGE_KEY = "trickcal_seco_dec_v1";
+
+  function isAdminEmail(email) {
+    return !!email && ADMIN_EMAILS.includes(email);
+  }
 
   let fbAuth = null;
   let fbDb = null;
@@ -99,6 +105,7 @@
     adminModal: document.getElementById("adminModal"),
     adminAccountLabel: document.getElementById("adminAccountLabel"),
     adminRequestsList: document.getElementById("adminRequestsList"),
+    backupDataBtn: document.getElementById("backupDataBtn"),
     closeAdminModalBtn: document.getElementById("closeAdminModalBtn"),
     detailMemoInput: document.getElementById("detailMemoInput"),
     saveMemoBtn: document.getElementById("saveMemoBtn"),
@@ -443,7 +450,7 @@
       "text-anchor": "middle",
       class: "svg-zone-title"
     });
-    title.textContent = "지류부스 (B구역)";
+    title.textContent = "전문부스 (B구역)";
     svg.appendChild(title);
 
     // 상단 번호 눈금 (1, 10, 20, ..., 90, 96)
@@ -617,7 +624,7 @@
     if (!rawBooth) return;
     const booth = getBoothInfo(rawBooth);
 
-    el.detailZoneBadge.textContent = booth.zone === "C" ? "청년부스 (C)" : "지류부스 (B)";
+    el.detailZoneBadge.textContent = booth.zone === "C" ? "청년부스 (C)" : "전문부스 (B)";
     el.detailCode.textContent = booth.displayCode;
     el.detailName.textContent = booth.name;
     el.detailBoothNameText.textContent = booth.name;
@@ -1010,6 +1017,8 @@
       el.adminModal.classList.add("hidden");
     });
 
+    el.backupDataBtn.addEventListener("click", downloadBackupJson);
+
     el.adminModal.addEventListener("click", (e) => {
       if (e.target === el.adminModal) el.adminModal.classList.add("hidden");
     });
@@ -1057,8 +1066,8 @@
 
       // 관리자 인증 상태 감시
       fbAuth.onAuthStateChanged(async (user) => {
-        if (user && user.email !== ADMIN_EMAIL) {
-          alert(`관리자 계정(${ADMIN_EMAIL})만 로그인할 수 있습니다.`);
+        if (user && !isAdminEmail(user.email)) {
+          alert(`관리자 계정만 로그인할 수 있습니다.\n(${ADMIN_EMAILS.join(", ")})`);
           await fbAuth.signOut();
           return;
         }
@@ -1071,7 +1080,7 @@
   }
 
   function updateAdminUi() {
-    const isAdmin = !!(state.adminUser && state.adminUser.email === ADMIN_EMAIL);
+    const isAdmin = !!(state.adminUser && isAdminEmail(state.adminUser.email));
     el.adminLoginBtn.classList.toggle("hidden", isAdmin);
     el.adminInboxBtn.classList.toggle("hidden", !isAdmin);
     el.adminLogoutBtn.classList.toggle("hidden", !isAdmin);
@@ -1175,6 +1184,26 @@
     } catch (err) {
       alert("반려 처리 실패: " + err.message);
     }
+  }
+
+  function downloadBackupJson() {
+    const mergedBooths = BOOTHS.map((b) => getBoothInfo(b));
+    const payload = {
+      exportedAt: new Date().toISOString(),
+      totalBooths: mergedBooths.length,
+      booths: mergedBooths,
+      pendingRequests: state.pendingRequests
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    const dateStr = new Date().toISOString().slice(0, 10);
+    a.href = url;
+    a.download = `seco-trickcal-backup-${dateStr}.json`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
   }
 
   // 초기화
