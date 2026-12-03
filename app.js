@@ -85,6 +85,7 @@
     detailGoodsList: document.getElementById("detailGoodsList"),
     toggleEditBtn: document.getElementById("toggleEditBtn"),
     editFormBlock: document.getElementById("editFormBlock"),
+    editBoothNameInput: document.getElementById("editBoothNameInput"),
     editArtistInput: document.getElementById("editArtistInput"),
     editSnsInput: document.getElementById("editSnsInput"),
     editGoodsInput: document.getElementById("editGoodsInput"),
@@ -127,6 +128,7 @@
     const approved = state.approvedBooths[booth.id] || {};
     return {
       ...booth,
+      name: approved.name !== undefined && approved.name !== "" ? approved.name : booth.name,
       artist: approved.artist !== undefined ? approved.artist : (booth.artist || ""),
       sns: approved.sns !== undefined ? approved.sns : (booth.sns || ""),
       goods: Array.isArray(approved.goods) ? approved.goods : (booth.goods || [])
@@ -676,6 +678,7 @@
 
     // 수정 제보 폼 채우기 (기본 닫힘)
     el.editFormBlock.classList.add("hidden");
+    el.editBoothNameInput.value = booth.name;
     el.editArtistInput.value = booth.artist;
     el.editSnsInput.value = booth.sns;
     el.editGoodsInput.value = booth.goods.join(", ");
@@ -941,6 +944,7 @@
       const rawBooth = BOOTHS.find((b) => b.id === state.selectedId);
       if (!rawBooth) return;
 
+      const name = el.editBoothNameInput.value.trim();
       const artist = el.editArtistInput.value.trim();
       const sns = el.editSnsInput.value.trim();
       const goods = el.editGoodsInput.value
@@ -949,8 +953,8 @@
         .filter(Boolean);
       const note = el.editNoteInput ? el.editNoteInput.value.trim() : "";
 
-      if (!artist && !sns && goods.length === 0) {
-        alert("작가 이름, SNS, 굿즈 중 최소 한 가지는 입력해 주세요.");
+      if (!name && !artist && !sns && goods.length === 0) {
+        alert("부스 이름, 작가 이름, SNS, 굿즈 중 최소 한 가지는 입력해 주세요.");
         return;
       }
 
@@ -959,7 +963,7 @@
         await fbDb.collection("edit_requests").add({
           boothId: rawBooth.id,
           boothCode: rawBooth.displayCode,
-          boothName: rawBooth.name,
+          boothName: name || rawBooth.name,
           artist,
           sns,
           goods,
@@ -1119,6 +1123,7 @@
           <span class="req-meta">대기중</span>
         </div>
         <div class="req-diff">
+          <div><strong>부스 이름:</strong> ${escapeHtml(req.boothName || "(변경 없음)")}</div>
           <div><strong>작가 이름:</strong> ${escapeHtml(req.artist || "(없음)")}</div>
           <div><strong>SNS:</strong> ${escapeHtml(req.sns || "(없음)")}</div>
           <div><strong>파는 굿즈:</strong> ${escapeHtml(goodsText)}</div>
@@ -1142,6 +1147,7 @@
       const batch = fbDb.batch();
       const boothRef = fbDb.collection("approved_booths").doc(req.boothId);
       batch.set(boothRef, {
+        name: req.boothName || "",
         artist: req.artist || "",
         sns: req.sns || "",
         goods: Array.isArray(req.goods) ? req.goods : [],
