@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@400;500;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=2" />
+  <link rel="stylesheet" href="styles.css?v=6" />
 </head>
 <body>
   <div class="app-shell">
@@ -206,7 +206,18 @@
           <button type="button" id="closeAdminModalBtn" class="close-detail-btn" aria-label="닫기">✕</button>
         </div>
       </div>
-      <div class="modal-body" id="adminRequestsList"></div>
+      <div class="modal-body">
+        <!-- 최고 관리자 전용: 관리자 추가/관리 -->
+        <div class="admin-manage-box hidden" id="adminManageBox">
+          <div class="admin-manage-title">관리자 계정 관리 (최고 관리자 전용)</div>
+          <div class="admin-add-row">
+            <input type="email" id="newAdminEmailInput" placeholder="추가할 Gmail 주소 입력..." />
+            <button type="button" id="addAdminBtn" class="btn-approve">추가</button>
+          </div>
+          <div class="admin-chips" id="adminEmailChips"></div>
+        </div>
+        <div id="adminRequestsList"></div>
+      </div>
     </div>
   </div>
 
@@ -215,8 +226,8 @@
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 
-  <script src="data/firebase-config.js?v=5"></script>
-  <script src="data/booths.js?v=5"></script>
-  <script src="app.js?v=5"></script>
+  <script src="data/firebase-config.js?v=6"></script>
+  <script src="data/booths.js?v=6"></script>
+  <script src="app.js?v=6"></script>
 </body>
 </html>

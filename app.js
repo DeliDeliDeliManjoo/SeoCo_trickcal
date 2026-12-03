@@ -1,18 +1,20 @@
 (() => {
   const BOOTHS = window.BOOTHS_DATA || [];
+  const SUPER_ADMIN_EMAIL = "hyunmokjo110610@gmail.com";
   const ADMIN_EMAILS = Array.isArray(window.ADMIN_EMAILS)
     ? window.ADMIN_EMAILS
-    : [window.ADMIN_EMAIL || "hyunmokjo110610@gmail.com"];
+    : [window.ADMIN_EMAIL || SUPER_ADMIN_EMAIL];
   const STORAGE_KEY = "trickcal_seco_dec_v1";
-
-  function isAdminEmail(email) {
-    return !!email && ADMIN_EMAILS.includes(email);
-  }
 
   let fbAuth = null;
   let fbDb = null;
   let fbEnabled = false;
   let unsubscribePending = null;
+  let unsubscribeAdmins = null;
+
+  function isStaticAdminEmail(email) {
+    return !!email && (email === SUPER_ADMIN_EMAIL || ADMIN_EMAILS.includes(email));
+  }
 
   // 구역별 레이아웃 정의 (업로드된 배치도 기준)
   const ZONE_C_GROUPS = [
@@ -53,6 +55,7 @@
     user: loadUserState(),
     approvedBooths: {}, // Firestore에서 불러온 관리자 승인 데이터
     pendingRequests: [], // 관리자 전용 대기 목록
+    extraAdmins: [], // Firestore admins 컬렉션에서 불러온 추가 관리자 목록
     adminUser: null,
     transform: { x: 0, y: 0, scale: 1 },
     mapSize: { width: 1000, height: 800 },
@@ -104,6 +107,10 @@
     pendingBadge: document.getElementById("pendingBadge"),
     adminModal: document.getElementById("adminModal"),
     adminAccountLabel: document.getElementById("adminAccountLabel"),
+    adminManageBox: document.getElementById("adminManageBox"),
+    newAdminEmailInput: document.getElementById("newAdminEmailInput"),
+    addAdminBtn: document.getElementById("addAdminBtn"),
+    adminEmailChips: document.getElementById("adminEmailChips"),
     adminRequestsList: document.getElementById("adminRequestsList"),
     backupDataBtn: document.getElementById("backupDataBtn"),
     closeAdminModalBtn: document.getElementById("closeAdminModalBtn"),
@@ -1019,6 +1026,8 @@
 
     el.backupDataBtn.addEventListener("click", downloadBackupJson);
 
+    el.addAdminBtn.addEventListener("click", addExtraAdmin);
+
     el.adminModal.addEventListener("click", (e) => {
       if (e.target === el.adminModal) el.adminModal.classList.add("hidden");
     });
@@ -1064,14 +1073,28 @@
         if (state.selectedId) selectBooth(state.selectedId);
       });
 
-      // 관리자 인증 상태 감시
+      // 관리자 인증 상태 감시 (고정 관리자 또는 Firestore admins 컬렉션 등록자)
       fbAuth.onAuthStateChanged(async (user) => {
-        if (user && !isAdminEmail(user.email)) {
-          alert(`관리자 계정만 로그인할 수 있습니다.\n(${ADMIN_EMAILS.join(", ")})`);
+        if (!user) {
+          state.adminUser = null;
+          updateAdminUi();
+          return;
+        }
+        let allowed = isStaticAdminEmail(user.email);
+        if (!allowed && fbDb) {
+          try {
+            const doc = await fbDb.collection("admins").doc(user.email).get();
+            allowed = doc.exists;
+          } catch (_) {
+            allowed = false;
+          }
+        }
+        if (!allowed) {
+          alert("관리자 권한이 없는 계정입니다.");
           await fbAuth.signOut();
           return;
         }
-        state.adminUser = user || null;
+        state.adminUser = user;
         updateAdminUi();
       });
     } catch (err) {
@@ -1080,14 +1103,20 @@
   }
 
   function updateAdminUi() {
-    const isAdmin = !!(state.adminUser && isAdminEmail(state.adminUser.email));
+    const isAdmin = !!state.adminUser;
+    const isSuper = !!(state.adminUser && state.adminUser.email === SUPER_ADMIN_EMAIL);
     el.adminLoginBtn.classList.toggle("hidden", isAdmin);
     el.adminInboxBtn.classList.toggle("hidden", !isAdmin);
     el.adminLogoutBtn.classList.toggle("hidden", !isAdmin);
+    el.adminManageBox.classList.toggle("hidden", !isSuper);
 
     if (unsubscribePending) {
       unsubscribePending();
       unsubscribePending = null;
+    }
+    if (unsubscribeAdmins) {
+      unsubscribeAdmins();
+      unsubscribeAdmins = null;
     }
 
     if (isAdmin && fbDb) {
@@ -1106,10 +1135,64 @@
             renderAdminRequests();
           }
         });
+
+      if (isSuper) {
+        unsubscribeAdmins = fbDb.collection("admins").onSnapshot((snap) => {
+          const emails = [];
+          snap.forEach((doc) => emails.push(doc.id));
+          state.extraAdmins = emails;
+          renderAdminChips();
+        });
+      }
     } else {
       state.pendingRequests = [];
+      state.extraAdmins = [];
       el.pendingBadge.textContent = "0";
       el.adminModal.classList.add("hidden");
+    }
+  }
+
+  function renderAdminChips() {
+    const container = el.adminEmailChips;
+    container.innerHTML = "";
+    const allExtras = state.extraAdmins.filter((e) => e !== SUPER_ADMIN_EMAIL);
+    if (allExtras.length === 0) {
+      container.innerHTML = `<span style="font-size:12px;color:var(--text-muted)">추가된 관리자가 없습니다.</span>`;
+      return;
+    }
+    allExtras.forEach((email) => {
+      const chip = document.createElement("span");
+      chip.className = "admin-chip";
+      chip.innerHTML = `${escapeHtml(email)} <button type="button" title="삭제">✕</button>`;
+      chip.querySelector("button").addEventListener("click", () => removeExtraAdmin(email));
+      container.appendChild(chip);
+    });
+  }
+
+  async function addExtraAdmin() {
+    if (!fbDb || !state.adminUser || state.adminUser.email !== SUPER_ADMIN_EMAIL) return;
+    const email = el.newAdminEmailInput.value.trim().toLowerCase();
+    if (!email || !email.includes("@")) {
+      alert("올바른 Gmail 주소를 입력해 주세요.");
+      return;
+    }
+    try {
+      await fbDb.collection("admins").doc(email).set({
+        addedBy: state.adminUser.email,
+        addedAt: firebase.firestore.FieldValue.serverTimestamp()
+      });
+      el.newAdminEmailInput.value = "";
+    } catch (err) {
+      alert("관리자 추가 실패: " + err.message);
+    }
+  }
+
+  async function removeExtraAdmin(email) {
+    if (!fbDb || !state.adminUser || state.adminUser.email !== SUPER_ADMIN_EMAIL) return;
+    try {
+      await fbDb.collection("admins").doc(email).delete();
+    } catch (err) {
+      alert("관리자 삭제 실패: " + err.message);
     }
   }
 
