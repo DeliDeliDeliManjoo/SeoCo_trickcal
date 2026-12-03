@@ -1206,3 +1206,14 @@ html, body {
     display: none;
   }
 }
+
+.app-footer {
+  text-align: center;
+  font-size: 11px;
+  color: var(--text-muted);
+  background: var(--surface);
+  border-top: 1.5px solid var(--cocoa-soft);
+  padding: 4px 10px;
+  flex-shrink: 0;
+  font-weight: 600;
+}
