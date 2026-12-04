@@ -1,7 +1,5 @@
-// 관리자 이메일 목록 (여기에 등록된 Gmail 계정만 승인/반려 가능)
-window.ADMIN_EMAILS = [
-  "hyunmokjo110610@gmail.com"
-];
+// 추가 고정 관리자 이메일이 필요할 때만 입력 (기본 최고 관리자는 서버 보안 규칙으로 보호됨)
+window.ADMIN_EMAILS = [];
 
 // Firebase 웹 앱 설정값
 window.FIREBASE_CONFIG = {

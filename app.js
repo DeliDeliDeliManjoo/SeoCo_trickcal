@@ -1,9 +1,7 @@
 (() => {
   const BOOTHS = window.BOOTHS_DATA || [];
-  const SUPER_ADMIN_EMAIL = "hyunmokjo110610@gmail.com";
-  const ADMIN_EMAILS = Array.isArray(window.ADMIN_EMAILS)
-    ? window.ADMIN_EMAILS
-    : [window.ADMIN_EMAIL || SUPER_ADMIN_EMAIL];
+  const SUPER_ADMIN_HASH = "4c96e3be21af17793d8f16d89f7722cd18486be158c42780c9c35984a718876e";
+  const ADMIN_EMAILS = Array.isArray(window.ADMIN_EMAILS) ? window.ADMIN_EMAILS : [];
   const STORAGE_KEY = "trickcal_seco_dec_v1";
 
   let fbAuth = null;
@@ -12,8 +10,17 @@
   let unsubscribePending = null;
   let unsubscribeAdmins = null;
 
+  async function sha256Hex(str) {
+    if (!window.crypto || !window.crypto.subtle) return "";
+    const data = new TextEncoder().encode(str.trim().toLowerCase());
+    const buf = await window.crypto.subtle.digest("SHA-256", data);
+    return Array.from(new Uint8Array(buf))
+      .map((b) => b.toString(16).padStart(2, "0"))
+      .join("");
+  }
+
   function isStaticAdminEmail(email) {
-    return !!email && (email === SUPER_ADMIN_EMAIL || ADMIN_EMAILS.includes(email));
+    return !!email && ADMIN_EMAILS.includes(email);
   }
 
   // 구역별 레이아웃 정의 (업로드된 배치도 기준)
@@ -57,6 +64,7 @@
     pendingRequests: [], // 관리자 전용 대기 목록
     extraAdmins: [], // Firestore admins 컬렉션에서 불러온 추가 관리자 목록
     adminUser: null,
+    isSuperAdmin: false,
     transform: { x: 0, y: 0, scale: 1 },
     mapSize: { width: 1000, height: 800 },
     boothPositions: {} // id -> { zone, cx, cy }
@@ -1082,6 +1090,9 @@
       if (!firebase.apps.length) {
         firebase.initializeApp(cfg);
       }
+      if (cfg.measurementId && typeof firebase.analytics === "function") {
+        firebase.analytics();
+      }
       fbAuth = firebase.auth();
       fbDb = firebase.firestore();
       fbEnabled = true;
@@ -1097,14 +1108,17 @@
         if (state.selectedId) selectBooth(state.selectedId);
       });
 
-      // 관리자 인증 상태 감시 (고정 관리자 또는 Firestore admins 컬렉션 등록자)
+      // 관리자 인증 상태 감시 (이메일 노출 없이 해시 및 Firestore 권한으로 검증)
       fbAuth.onAuthStateChanged(async (user) => {
         if (!user) {
           state.adminUser = null;
+          state.isSuperAdmin = false;
           updateAdminUi();
           return;
         }
-        let allowed = isStaticAdminEmail(user.email);
+        const emailHash = await sha256Hex(user.email || "");
+        const isSuper = emailHash === SUPER_ADMIN_HASH;
+        let allowed = isSuper || isStaticAdminEmail(user.email);
         if (!allowed && fbDb) {
           try {
             const doc = await fbDb.collection("admins").doc(user.email).get();
@@ -1119,6 +1133,7 @@
           return;
         }
         state.adminUser = user;
+        state.isSuperAdmin = isSuper;
         updateAdminUi();
       });
     } catch (err) {
@@ -1128,7 +1143,7 @@
 
   function updateAdminUi() {
     const isAdmin = !!state.adminUser;
-    const isSuper = !!(state.adminUser && state.adminUser.email === SUPER_ADMIN_EMAIL);
+    const isSuper = !!state.isSuperAdmin;
     el.adminLoginBtn.classList.toggle("hidden", isAdmin);
     el.adminInboxBtn.classList.toggle("hidden", !isAdmin);
     el.adminLogoutBtn.classList.toggle("hidden", !isAdmin);
@@ -1179,7 +1194,8 @@
   function renderAdminChips() {
     const container = el.adminEmailChips;
     container.innerHTML = "";
-    const allExtras = state.extraAdmins.filter((e) => e !== SUPER_ADMIN_EMAIL);
+    const superEmail = state.adminUser ? state.adminUser.email : "";
+    const allExtras = state.extraAdmins.filter((e) => e !== superEmail);
     if (allExtras.length === 0) {
       container.innerHTML = `<span style="font-size:12px;color:var(--text-muted)">추가된 관리자가 없습니다.</span>`;
       return;
@@ -1194,7 +1210,7 @@
   }
 
   async function addExtraAdmin() {
-    if (!fbDb || !state.adminUser || state.adminUser.email !== SUPER_ADMIN_EMAIL) return;
+    if (!fbDb || !state.adminUser || !state.isSuperAdmin) return;
     const email = el.newAdminEmailInput.value.trim().toLowerCase();
     if (!email || !email.includes("@")) {
       alert("올바른 Gmail 주소를 입력해 주세요.");
@@ -1212,7 +1228,7 @@
   }
 
   async function removeExtraAdmin(email) {
-    if (!fbDb || !state.adminUser || state.adminUser.email !== SUPER_ADMIN_EMAIL) return;
+    if (!fbDb || !state.adminUser || !state.isSuperAdmin) return;
     try {
       await fbDb.collection("admins").doc(email).delete();
     } catch (err) {
