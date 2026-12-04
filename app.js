@@ -645,17 +645,23 @@
       el.detailArtist.classList.add("is-empty");
     }
 
-    // 작가 SNS 주소
+    // 작가 SNS 주소 (쉼표/줄바꿈으로 여러 개 등록 시 각각 클릭 링크로 표시)
     el.detailSns.innerHTML = "";
     if (booth.sns) {
       el.detailSns.classList.remove("is-empty");
-      const a = document.createElement("a");
-      a.href = booth.sns.startsWith("http") ? booth.sns : `https://${booth.sns}`;
-      a.target = "_blank";
-      a.rel = "noopener noreferrer";
-      a.className = "sns-link";
-      a.textContent = booth.sns;
-      el.detailSns.appendChild(a);
+      const urls = booth.sns
+        .split(/[\n,]+/)
+        .map((s) => s.trim())
+        .filter(Boolean);
+      urls.forEach((rawUrl) => {
+        const a = document.createElement("a");
+        a.href = rawUrl.startsWith("http") ? rawUrl : `https://${rawUrl}`;
+        a.target = "_blank";
+        a.rel = "noopener noreferrer";
+        a.className = "sns-link";
+        a.textContent = rawUrl;
+        el.detailSns.appendChild(a);
+      });
     } else {
       el.detailSns.textContent = "미등록";
       el.detailSns.classList.add("is-empty");
