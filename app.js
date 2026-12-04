@@ -140,12 +140,16 @@
 
   function getBoothInfo(booth) {
     const approved = state.approvedBooths[booth.id] || {};
+    const rawGoods = Array.isArray(approved.goods) ? approved.goods : booth.goods;
+    const goods = Array.isArray(rawGoods)
+      ? rawGoods
+      : (typeof rawGoods === "string" && rawGoods ? [rawGoods] : []);
     return {
       ...booth,
       name: approved.name !== undefined && approved.name !== "" ? approved.name : booth.name,
       artist: approved.artist !== undefined ? approved.artist : (booth.artist || ""),
       sns: approved.sns !== undefined ? approved.sns : (booth.sns || ""),
-      goods: Array.isArray(approved.goods) ? approved.goods : (booth.goods || [])
+      goods
     };
   }
 
@@ -711,7 +715,21 @@
 
     el.detailPanel.classList.remove("hidden");
     if (state.view !== "list") {
-      renderMap();
+      updateSelectedBoothOnMap();
+    }
+  }
+
+  function updateSelectedBoothOnMap() {
+    el.boothMapSvg.querySelectorAll(".booth-group.is-selected").forEach((node) => {
+      node.classList.remove("is-selected");
+    });
+    if (!state.selectedId) return;
+    const target = el.boothMapSvg.querySelector(
+      `.booth-group[data-booth-id="${CSS.escape(state.selectedId)}"]`
+    );
+    if (target) {
+      target.classList.add("is-selected");
+      if (target.parentNode) target.parentNode.appendChild(target);
     }
   }
 
@@ -719,7 +737,7 @@
     state.selectedId = null;
     el.detailPanel.classList.add("hidden");
     if (state.view !== "list") {
-      renderMap();
+      updateSelectedBoothOnMap();
     }
   }
 
