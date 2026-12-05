@@ -1,5 +1,5 @@
-// 12월 서울 코믹페스티벌 (WINTER 2026) - 트릭컬 부스 데이터 (총 94개)
-// 2026-12-04 백업본 우선 적용 + top1stcat님 제공 PDF 반영 (v1.1.3)
+// 12월 서울 코믹페스티벌 (WINTER 2026) - 트릭컬 부스 데이터 (총 95개)
+// 2026-12-04 백업본 우선 적용 + top1stcat님 제공 PDF 반영 (v1.2.1)
 window.BOOTHS_DATA = [
   { "id": "CA_07-08", "displayCode": "CA 07-08", "zone": "C", "line": "CA", "numbers": [7, 8], "name": "셰이디가 좋다", "artist": "", "sns": "", "goods": [] },
   { "id": "CA_17-18", "displayCode": "CA 17-18", "zone": "C", "line": "CA", "numbers": [17, 18], "name": "영춘문고", "artist": "신흑구", "sns": "https://x.com/new_black_ball", "goods": [] },
@@ -94,5 +94,6 @@ window.BOOTHS_DATA = [
   { "id": "BD_57", "displayCode": "BD 57", "zone": "B", "line": "BD", "numbers": [57], "name": "말랑말랑 만물", "artist": "엉엉울다가요", "sns": "https://x.com/ungung_cos", "goods": [] },
   { "id": "BH_46", "displayCode": "BH 46", "zone": "B", "line": "BH", "numbers": [46], "name": "야시장", "artist": "도토라", "sns": "https://www.youtube.com/@%EB%8F%84%ED%86%A0%EB%9D%BC", "goods": [] },
   { "id": "BL_47", "displayCode": "BL 47", "zone": "B", "line": "BL", "numbers": [47], "name": "뚜뚠", "artist": "", "sns": "", "goods": [] },
-  { "id": "BM_56", "displayCode": "BM 56", "zone": "B", "line": "BM", "numbers": [56], "name": "스텔 사진관", "artist": "Tio", "sns": "https://x.com/TioKun7", "goods": [] }
+  { "id": "BM_56", "displayCode": "BM 56", "zone": "B", "line": "BM", "numbers": [56], "name": "스텔 사진관", "artist": "Tio", "sns": "https://x.com/TioKun7", "goods": [] },
+  { "id": "DA_06", "displayCode": "DA 06", "zone": "D", "line": "DA", "numbers": [6], "name": "엘리아스 간식대전쟁", "artist": "예첼", "sns": "https://x.com/echel56419236", "goods": [] }
 ];

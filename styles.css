@@ -80,6 +80,46 @@ html, body {
   flex-shrink: 0;
 }
 
+@media (max-width: 760px) {
+  .header-top {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+  }
+
+  .header-stats {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    padding-bottom: 2px;
+  }
+
+  .header-stats::-webkit-scrollbar {
+    display: none;
+  }
+
+  .header-stats > * {
+    flex-shrink: 0;
+  }
+
+  .zone-tabs {
+    max-width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+  }
+
+  .zone-tabs::-webkit-scrollbar {
+    display: none;
+  }
+
+  .tab-btn {
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+}
+
 @media (max-width: 520px) {
   .brand-logo {
     height: 28px;
@@ -269,6 +309,8 @@ html, body {
   display: flex;
   align-items: center;
   gap: 5px;
+  white-space: nowrap;
+  flex-shrink: 0;
   transition: all 0.14s;
 }
 
