@@ -65,6 +65,7 @@
     extraAdmins: [], // Firestore admins 컬렉션에서 불러온 추가 관리자 목록
     adminUser: null,
     isSuperAdmin: false,
+    xUser: null, // { uid, handle }
     transform: { x: 0, y: 0, scale: 1 },
     mapSize: { width: 1000, height: 800 },
     boothPositions: {} // id -> { zone, cx, cy }
@@ -78,9 +79,14 @@
     filterChips: document.querySelectorAll(".chip"),
     countZoneC: document.getElementById("countZoneC"),
     countZoneB: document.getElementById("countZoneB"),
+    countZoneD: document.getElementById("countZoneD"),
     countFiltered: document.getElementById("countFiltered"),
     visitedCount: document.getElementById("visitedCount"),
     favCount: document.getElementById("favCount"),
+    cartBtn: document.getElementById("cartBtn"),
+    cartCount: document.getElementById("cartCount"),
+    cartTotalMini: document.getElementById("cartTotalMini"),
+    xLoginBtn: document.getElementById("xLoginBtn"),
     mapSection: document.getElementById("mapSection"),
     listSection: document.getElementById("listSection"),
     boothListContainer: document.getElementById("boothListContainer"),
@@ -105,10 +111,24 @@
     editBoothNameInput: document.getElementById("editBoothNameInput"),
     editArtistInput: document.getElementById("editArtistInput"),
     editSnsInput: document.getElementById("editSnsInput"),
-    editGoodsInput: document.getElementById("editGoodsInput"),
+    editGoodsRows: document.getElementById("editGoodsRows"),
+    addGoodsRowBtn: document.getElementById("addGoodsRowBtn"),
+    editFormTitle: document.getElementById("editFormTitle"),
+    editFormNotice: document.getElementById("editFormNotice"),
+    verifyXAuthorBtn: document.getElementById("verifyXAuthorBtn"),
+    editNoteField: document.getElementById("editNoteField"),
     editNoteInput: document.getElementById("editNoteInput"),
     saveEditBtn: document.getElementById("saveEditBtn"),
     editSavedMsg: document.getElementById("editSavedMsg"),
+    cartModal: document.getElementById("cartModal"),
+    cartModalSub: document.getElementById("cartModalSub"),
+    cartItemsList: document.getElementById("cartItemsList"),
+    clearCartBtn: document.getElementById("clearCartBtn"),
+    closeCartModalBtn: document.getElementById("closeCartModalBtn"),
+    imageModal: document.getElementById("imageModal"),
+    imageModalImg: document.getElementById("imageModalImg"),
+    imageModalCaption: document.getElementById("imageModalCaption"),
+    closeImageModalBtn: document.getElementById("closeImageModalBtn"),
     adminLoginBtn: document.getElementById("adminLoginBtn"),
     adminInboxBtn: document.getElementById("adminInboxBtn"),
     adminLogoutBtn: document.getElementById("adminLogoutBtn"),
@@ -139,25 +159,49 @@
         return {
           favorites: parsed.favorites || {},
           visited: parsed.visited || {},
-          memos: parsed.memos || {}
+          memos: parsed.memos || {},
+          cart: Array.isArray(parsed.cart) ? parsed.cart : [],
+          xHandle: parsed.xHandle || ""
         };
       }
     } catch (_) {}
-    return { favorites: {}, visited: {}, memos: {} };
+    return { favorites: {}, visited: {}, memos: {}, cart: [], xHandle: "" };
+  }
+
+  function normalizeGoodsItem(g) {
+    if (typeof g === "string") {
+      return { name: g, price: null, stock: null, imageUrl: "" };
+    }
+    if (g && typeof g === "object") {
+      const num = g.price !== undefined && g.price !== null && g.price !== "" ? Number(g.price) : null;
+      const stockNum = g.stock !== undefined && g.stock !== null && g.stock !== "" ? Math.floor(Number(g.stock)) : null;
+      return {
+        name: String(g.name || "").trim(),
+        price: Number.isFinite(num) && num >= 0 ? num : null,
+        stock: Number.isFinite(stockNum) && stockNum >= 0 ? stockNum : null,
+        imageUrl: String(g.imageUrl || "").trim()
+      };
+    }
+    return null;
+  }
+
+  function normalizeGoodsList(rawGoods) {
+    const arr = Array.isArray(rawGoods)
+      ? rawGoods
+      : (typeof rawGoods === "string" && rawGoods ? [rawGoods] : []);
+    return arr.map(normalizeGoodsItem).filter((item) => item && item.name);
   }
 
   function getBoothInfo(booth) {
     const approved = state.approvedBooths[booth.id] || {};
     const rawGoods = Array.isArray(approved.goods) ? approved.goods : booth.goods;
-    const goods = Array.isArray(rawGoods)
-      ? rawGoods
-      : (typeof rawGoods === "string" && rawGoods ? [rawGoods] : []);
     return {
       ...booth,
       name: approved.name !== undefined && approved.name !== "" ? approved.name : booth.name,
       artist: approved.artist !== undefined ? approved.artist : (booth.artist || ""),
       sns: approved.sns !== undefined ? approved.sns : (booth.sns || ""),
-      goods
+      authorUids: Array.isArray(approved.authorUids) ? approved.authorUids : [],
+      goods: normalizeGoodsList(rawGoods)
     };
   }
 
@@ -175,7 +219,7 @@
       const inCode = info.displayCode.toLowerCase().includes(q) || info.id.toLowerCase().includes(q);
       const inName = info.name.toLowerCase().includes(q);
       const inArtist = info.artist.toLowerCase().includes(q);
-      const inGoods = info.goods.some((g) => g.toLowerCase().includes(q));
+      const inGoods = info.goods.some((g) => g.name.toLowerCase().includes(q));
       const inMemo = (state.user.memos[info.id] || "").toLowerCase().includes(q);
       if (!inCode && !inName && !inArtist && !inGoods && !inMemo) return false;
     }
@@ -199,7 +243,9 @@
     const filtered = getFilteredBooths();
     el.countZoneC.textContent = filtered.filter((b) => b.zone === "C").length;
     el.countZoneB.textContent = filtered.filter((b) => b.zone === "B").length;
+    if (el.countZoneD) el.countZoneD.textContent = filtered.filter((b) => b.zone === "D").length;
     el.countFiltered.textContent = filtered.length;
+    updateCartSummary();
   }
 
   // ================= SVG 지도 렌더링 =================
@@ -212,7 +258,7 @@
   }
 
   function renderMap() {
-    const zone = state.view === "B" ? "B" : "C";
+    const zone = state.view === "B" ? "B" : (state.view === "D" ? "D" : "C");
     const svg = el.boothMapSvg;
     svg.innerHTML = "";
     state.boothPositions = {};
@@ -221,8 +267,10 @@
 
     if (zone === "C") {
       renderZoneC(svg, filteredSet);
-    } else {
+    } else if (zone === "B") {
       renderZoneB(svg, filteredSet);
+    } else {
+      renderZoneD(svg, filteredSet);
     }
   }
 
@@ -545,6 +593,97 @@
     svg.appendChild(boothLayer);
   }
 
+  function renderZoneD(svg, filteredSet) {
+    // 업로드된 성덕부스(D구역) 배치도 기준:
+    // 상단 쌍: DA05~DA01 / DA06~DA10, 중앙 통로, 하단 쌍: DB05~DB01 / DB06~DB10
+    const cellW = 110;
+    const cellH = 44;
+    const colGap = 4;
+    const pairGap = 4;
+    const aisleGap = 44;
+    const padX = 48;
+    const padY = 40;
+
+    const rowsDef = [
+      { line: "DA", nums: [5, 4, 3, 2, 1], y: padY },
+      { line: "DA", nums: [6, 7, 8, 9, 10], y: padY + cellH + pairGap },
+      { line: "DB", nums: [5, 4, 3, 2, 1], y: padY + cellH * 2 + pairGap + aisleGap },
+      { line: "DB", nums: [6, 7, 8, 9, 10], y: padY + cellH * 3 + pairGap * 2 + aisleGap }
+    ];
+
+    const gridW = 5 * cellW + 4 * colGap;
+    const totalW = padX * 2 + gridW;
+    const totalH = padY * 2 + cellH * 4 + pairGap * 2 + aisleGap;
+    state.mapSize = { width: totalW, height: totalH };
+    svg.setAttribute("width", totalW);
+    svg.setAttribute("height", totalH);
+    svg.setAttribute("viewBox", `0 0 ${totalW} ${totalH}`);
+
+    svg.appendChild(
+      createSvgEl("rect", {
+        x: 6,
+        y: 6,
+        width: totalW - 12,
+        height: totalH - 12,
+        class: "svg-floor-bg"
+      })
+    );
+
+    const title = createSvgEl("text", {
+      x: totalW / 2,
+      y: padY + cellH * 2 + pairGap + aisleGap / 2 + 10,
+      "text-anchor": "middle",
+      class: "svg-zone-title"
+    });
+    title.textContent = "성덕부스 (D구역)";
+    svg.appendChild(title);
+
+    const bgLayer = createSvgEl("g");
+    const cellPos = {}; // "DA_6" -> { x, y }
+    rowsDef.forEach((r) => {
+      r.nums.forEach((num, idx) => {
+        const x = padX + idx * (cellW + colGap);
+        const y = r.y;
+        cellPos[`${r.line}_${num}`] = { x, y };
+        bgLayer.appendChild(
+          createSvgEl("rect", {
+            x,
+            y,
+            width: cellW,
+            height: cellH,
+            rx: 4,
+            class: "svg-bg-cell"
+          })
+        );
+        const lbl = createSvgEl("text", {
+          x: x + cellW / 2,
+          y: y + cellH / 2,
+          "text-anchor": "middle",
+          "dominant-baseline": "central",
+          class: "svg-num-tick"
+        });
+        lbl.textContent = `${r.line}${String(num).padStart(2, "0")}`;
+        bgLayer.appendChild(lbl);
+      });
+    });
+    svg.appendChild(bgLayer);
+
+    const boothLayer = createSvgEl("g");
+    BOOTHS.filter((b) => b.zone === "D").forEach((booth) => {
+      const firstNum = booth.numbers[0];
+      const pos = cellPos[`${booth.line}_${firstNum}`];
+      if (!pos) return;
+      state.boothPositions[booth.id] = {
+        zone: "D",
+        cx: pos.x + cellW / 2,
+        cy: pos.y + cellH / 2
+      };
+      const g = buildBoothSvgGroup(booth, pos.x, pos.y, cellW, cellH, filteredSet.has(booth.id));
+      boothLayer.appendChild(g);
+    });
+    svg.appendChild(boothLayer);
+  }
+
   function buildBoothSvgGroup(booth, x, y, w, h, isVisible) {
     const info = getBoothInfo(booth);
     const classes = ["booth-group"];
@@ -614,7 +753,10 @@
       const goodsHtml =
         info.goods.length > 0
           ? info.goods
-              .map((g) => `<span class="goods-pill">${escapeHtml(g)}</span>`)
+              .map((g) => {
+                const priceTxt = g.price !== null ? ` (${g.price.toLocaleString("ko-KR")}원)` : "";
+                return `<span class="goods-pill">${escapeHtml(g.name + priceTxt)}</span>`;
+              })
               .join("")
           : `<span style="color: var(--text-muted)">굿즈 정보 미등록</span>`;
 
@@ -636,6 +778,239 @@
     });
   }
 
+  // ================= 장바구니 / 제품 편집기 / X 인증 헬퍼 =================
+  function formatPrice(price) {
+    if (price === null || price === undefined || price === "") return "가격 미정";
+    const num = Number(price);
+    if (!Number.isFinite(num) || num < 0) return "가격 미정";
+    return `${num.toLocaleString("ko-KR")} 원`;
+  }
+
+  function isVerifiedAuthorForBooth(booth) {
+    if (!state.xUser || !booth) return false;
+    const uids = Array.isArray(booth.authorUids) ? booth.authorUids : [];
+    return uids.includes(state.xUser.uid);
+  }
+
+  function openImageModal(src, caption) {
+    if (!src || !el.imageModal) return;
+    el.imageModalImg.src = src;
+    el.imageModalCaption.textContent = caption || "";
+    el.imageModal.classList.remove("hidden");
+  }
+
+  function updateCartSummary() {
+    const cart = Array.isArray(state.user.cart) ? state.user.cart : [];
+    const totalQty = cart.reduce((sum, item) => sum + (Number(item.qty) || 1), 0);
+    const totalPrice = cart.reduce((sum, item) => {
+      const p = Number(item.price);
+      return sum + (Number.isFinite(p) && p > 0 ? p * (Number(item.qty) || 1) : 0);
+    }, 0);
+    if (el.cartCount) el.cartCount.textContent = String(totalQty);
+    if (el.cartTotalMini) {
+      el.cartTotalMini.textContent = totalPrice > 0 ? `${totalPrice.toLocaleString("ko-KR")}원` : "0원";
+    }
+    if (el.cartModalSub) {
+      el.cartModalSub.textContent = `총 ${totalQty}개 · ${totalPrice.toLocaleString("ko-KR")}원`;
+    }
+  }
+
+  function addToCart(booth, item) {
+    if (!Array.isArray(state.user.cart)) state.user.cart = [];
+    const existing = state.user.cart.find(
+      (c) => c.boothId === booth.id && c.name === item.name
+    );
+    if (existing) {
+      existing.qty = (Number(existing.qty) || 1) + 1;
+      if (item.price !== null && item.price !== undefined) existing.price = item.price;
+      if (item.imageUrl) existing.imageUrl = item.imageUrl;
+    } else {
+      state.user.cart.push({
+        boothId: booth.id,
+        boothCode: booth.displayCode,
+        boothName: booth.name,
+        name: item.name,
+        price: item.price !== undefined ? item.price : null,
+        imageUrl: item.imageUrl || "",
+        qty: 1
+      });
+    }
+    saveUserState();
+    updateCartSummary();
+  }
+
+  function renderCartModal() {
+    if (!el.cartItemsList) return;
+    const cart = Array.isArray(state.user.cart) ? state.user.cart : [];
+    updateCartSummary();
+    el.cartItemsList.innerHTML = "";
+
+    if (cart.length === 0) {
+      el.cartItemsList.innerHTML = `<div class="empty-goods">장바구니가 비어 있습니다. 부스 상세에서 '+ 담기'를 눌러 제품을 추가해 보세요!</div>`;
+      return;
+    }
+
+    cart.forEach((item, idx) => {
+      const row = document.createElement("div");
+      row.className = "cart-item";
+      const unitPriceText = formatPrice(item.price);
+      const qty = Number(item.qty) || 1;
+      const lineTotal =
+        item.price !== null && item.price !== undefined && Number.isFinite(Number(item.price))
+          ? ` (합계 ${(Number(item.price) * qty).toLocaleString("ko-KR")}원)`
+          : "";
+
+      row.innerHTML = `
+        <div class="cart-item-info">
+          <div class="cart-item-booth">[${escapeHtml(item.boothCode || "")}] ${escapeHtml(item.boothName || "")}</div>
+          <div class="cart-item-name">${escapeHtml(item.name)}</div>
+          <div class="cart-item-price">${escapeHtml(unitPriceText)}${escapeHtml(lineTotal)}</div>
+        </div>
+        <div class="cart-qty-controls">
+          <button type="button" class="cart-dec-btn">-</button>
+          <span>${qty}</span>
+          <button type="button" class="cart-inc-btn">+</button>
+        </div>
+      `;
+
+      row.querySelector(".cart-dec-btn").addEventListener("click", () => {
+        if (qty <= 1) {
+          state.user.cart.splice(idx, 1);
+        } else {
+          state.user.cart[idx].qty = qty - 1;
+        }
+        saveUserState();
+        renderCartModal();
+      });
+
+      row.querySelector(".cart-inc-btn").addEventListener("click", () => {
+        state.user.cart[idx].qty = qty + 1;
+        saveUserState();
+        renderCartModal();
+      });
+
+      el.cartItemsList.appendChild(row);
+    });
+  }
+
+  function compressImageFile(file) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onerror = () => reject(new Error("이미지를 읽을 수 없습니다."));
+      reader.onload = () => {
+        const img = new Image();
+        img.onerror = () => reject(new Error("올바른 이미지 파일이 아닙니다."));
+        img.onload = () => {
+          const maxDim = 480;
+          let { width, height } = img;
+          if (width > maxDim || height > maxDim) {
+            if (width >= height) {
+              height = Math.round((height * maxDim) / width);
+              width = maxDim;
+            } else {
+              width = Math.round((width * maxDim) / height);
+              height = maxDim;
+            }
+          }
+          const canvas = document.createElement("canvas");
+          canvas.width = width;
+          canvas.height = height;
+          const ctx = canvas.getContext("2d");
+          ctx.drawImage(img, 0, 0, width, height);
+          resolve(canvas.toDataURL("image/jpeg", 0.78));
+        };
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+
+  function addGoodsEditorRow(item = { name: "", price: null, stock: null, imageUrl: "" }) {
+    if (!el.editGoodsRows) return;
+    const row = document.createElement("div");
+    row.className = "edit-goods-row";
+    const priceVal =
+      item.price !== null && item.price !== undefined && Number.isFinite(Number(item.price))
+        ? String(item.price)
+        : "";
+    const stockVal =
+      item.stock !== null && item.stock !== undefined && Number.isFinite(Number(item.stock))
+        ? String(item.stock)
+        : "";
+    row.innerHTML = `
+      <div class="edit-goods-row-top">
+        <input type="text" class="edit-goods-name" placeholder="제품명 (예: 아크릴 키링)" value="${escapeHtml(item.name || "")}" />
+        <input type="number" class="edit-goods-price" placeholder="가격(원)" min="0" step="100" value="${escapeHtml(priceVal)}" />
+        <input type="number" class="edit-goods-stock" placeholder="잔고" min="0" step="1" value="${escapeHtml(stockVal)}" />
+        <button type="button" class="remove-goods-btn" title="삭제">✕</button>
+      </div>
+      <div class="edit-goods-row-bottom">
+        <input type="text" class="edit-goods-img-url" placeholder="이미지 URL 또는 오른쪽 사진 업로드" value="${escapeHtml(item.imageUrl || "")}" />
+        <label class="upload-img-label">📷 사진<input type="file" accept="image/*" /></label>
+      </div>
+    `;
+
+    const fileInput = row.querySelector('input[type="file"]');
+    const urlInput = row.querySelector(".edit-goods-img-url");
+    fileInput.addEventListener("change", async (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      try {
+        const dataUrl = await compressImageFile(file);
+        urlInput.value = dataUrl;
+      } catch (err) {
+        alert(err.message);
+      }
+    });
+
+    row.querySelector(".remove-goods-btn").addEventListener("click", () => {
+      row.remove();
+    });
+
+    el.editGoodsRows.appendChild(row);
+  }
+
+  function renderGoodsEditorRows(goodsList) {
+    if (!el.editGoodsRows) return;
+    el.editGoodsRows.innerHTML = "";
+    const list = Array.isArray(goodsList) ? goodsList : [];
+    if (list.length === 0) {
+      addGoodsEditorRow();
+    } else {
+      list.forEach((item) => addGoodsEditorRow(normalizeGoodsItem(item)));
+    }
+  }
+
+  function collectGoodsFromEditor() {
+    if (!el.editGoodsRows) return [];
+    const rows = el.editGoodsRows.querySelectorAll(".edit-goods-row");
+    const result = [];
+    rows.forEach((row) => {
+      const name = row.querySelector(".edit-goods-name").value.trim();
+      if (!name) return;
+      const rawPrice = row.querySelector(".edit-goods-price").value.trim();
+      const parsedPrice = rawPrice === "" ? null : Math.max(0, Math.floor(Number(rawPrice)));
+      const price = parsedPrice !== null && Number.isFinite(parsedPrice) ? parsedPrice : null;
+      const rawStock = row.querySelector(".edit-goods-stock").value.trim();
+      const parsedStock = rawStock === "" ? null : Math.max(0, Math.floor(Number(rawStock)));
+      const stock = parsedStock !== null && Number.isFinite(parsedStock) ? parsedStock : null;
+      const imageUrl = row.querySelector(".edit-goods-img-url").value.trim();
+      result.push({ name, price, stock, imageUrl });
+    });
+    return result;
+  }
+
+  function updateXUi() {
+    if (!el.xLoginBtn) return;
+    if (state.xUser) {
+      el.xLoginBtn.textContent = `@${state.xUser.handle || "작가"} (로그아웃)`;
+      el.xLoginBtn.classList.add("is-logged-in");
+    } else {
+      el.xLoginBtn.textContent = "𝕏 작가 로그인";
+      el.xLoginBtn.classList.remove("is-logged-in");
+    }
+  }
+
   // ================= 상세 패널 =================
   function selectBooth(boothId) {
     state.selectedId = boothId;
@@ -643,7 +1018,8 @@
     if (!rawBooth) return;
     const booth = getBoothInfo(rawBooth);
 
-    el.detailZoneBadge.textContent = booth.zone === "C" ? "청년부스 (C)" : "전문부스 (B)";
+    const zoneLabelMap = { C: "청년부스 (C)", B: "전문부스 (B)", D: "성덕부스 (D)" };
+    el.detailZoneBadge.textContent = zoneLabelMap[booth.zone] || `${booth.zone}구역`;
     el.detailCode.textContent = booth.displayCode;
     el.detailName.textContent = booth.name;
     el.detailBoothNameText.textContent = booth.name;
@@ -695,7 +1071,7 @@
     el.toggleVisitedBtn.classList.toggle("active", isVis);
     el.toggleVisitedBtn.textContent = isVis ? "✔ 방문 완료" : "✔ 방문 체크";
 
-    // 파는 굿즈 목록
+    // 파는 굿즈 목록 (좌: 이미지 박스 + 제품명 (잔고: N) / 우: 가격 + 장바구니 담기 버튼)
     el.detailGoodsList.innerHTML = "";
     if (booth.goods.length === 0) {
       el.detailGoodsList.innerHTML = `<li class="empty-goods">아직 등록된 굿즈가 없습니다. '정보 수정 제보'로 알려주세요!</li>`;
@@ -703,19 +1079,102 @@
       booth.goods.forEach((g) => {
         const li = document.createElement("li");
         li.className = "goods-item";
-        li.innerHTML = `<span class="goods-item-name">${escapeHtml(g)}</span>`;
+
+        const left = document.createElement("div");
+        left.className = "goods-item-left";
+
+        if (g.imageUrl) {
+          const img = document.createElement("img");
+          img.className = "goods-thumb";
+          img.src = g.imageUrl;
+          img.alt = g.name;
+          img.title = "클릭하여 이미지 확대";
+          img.loading = "lazy";
+          img.addEventListener("click", () => openImageModal(g.imageUrl, g.name));
+          left.appendChild(img);
+        } else {
+          const placeholder = document.createElement("div");
+          placeholder.className = "goods-thumb-empty";
+          placeholder.setAttribute("aria-hidden", "true");
+          left.appendChild(placeholder);
+        }
+
+        const infoDiv = document.createElement("div");
+        infoDiv.className = "goods-info";
+        const stockHtml =
+          g.stock !== null && g.stock !== undefined
+            ? `<span class="goods-stock${g.stock === 0 ? " is-soldout" : ""}">(잔고: ${g.stock})</span>`
+            : "";
+        infoDiv.innerHTML = `<span class="goods-item-name">${escapeHtml(g.name)}</span>${stockHtml}`;
+        left.appendChild(infoDiv);
+
+        const right = document.createElement("div");
+        right.className = "goods-item-right";
+
+        const priceSpan = document.createElement("span");
+        priceSpan.className = g.price === null || g.price === undefined ? "goods-price is-unset" : "goods-price";
+        priceSpan.textContent = formatPrice(g.price);
+        right.appendChild(priceSpan);
+
+        const addBtn = document.createElement("button");
+        addBtn.type = "button";
+        addBtn.className = "add-cart-btn";
+        addBtn.title = "장바구니에 담기";
+        addBtn.setAttribute("aria-label", `${g.name} 장바구니에 담기`);
+        addBtn.textContent = "+";
+        addBtn.addEventListener("click", () => {
+          addToCart(booth, g);
+          addBtn.textContent = "✔";
+          addBtn.classList.add("is-added");
+          setTimeout(() => {
+            addBtn.textContent = "+";
+            addBtn.classList.remove("is-added");
+          }, 900);
+        });
+        right.appendChild(addBtn);
+
+        li.appendChild(left);
+        li.appendChild(right);
         el.detailGoodsList.appendChild(li);
       });
     }
 
-    // 수정 제보 폼 채우기 (기본 닫힘)
+    // 수정 제보 / 작가 자율 수정 폼 채우기 (기본 닫힘)
+    const isAuthor = isVerifiedAuthorForBooth(booth);
+    const canEditStock = isAuthor || !!state.adminUser;
     el.editFormBlock.classList.add("hidden");
     el.editBoothNameInput.value = booth.name;
     el.editArtistInput.value = booth.artist;
     el.editSnsInput.value = booth.sns;
-    el.editGoodsInput.value = booth.goods.join(", ");
+    renderGoodsEditorRows(booth.goods);
+    el.editGoodsRows.classList.toggle("hide-stock", !canEditStock);
+    const editGoodsLabel = document.getElementById("editGoodsLabel");
+    if (editGoodsLabel) {
+      editGoodsLabel.textContent = canEditStock
+        ? "판매 제품 (이름 · 가격 · 잔고 · 이미지)"
+        : "판매 제품 (이름 · 가격 · 이미지)";
+    }
     if (el.editNoteInput) el.editNoteInput.value = "";
     el.editSavedMsg.textContent = "";
+
+    el.toggleEditBtn.textContent = isAuthor ? "작가 직접 수정" : "정보 수정 제보";
+    if (el.editFormTitle) {
+      el.editFormTitle.textContent = isAuthor ? "작가 자율 수정 (즉시 반영)" : "정보 수정 제보하기";
+    }
+    if (el.editFormNotice) {
+      el.editFormNotice.textContent = isAuthor
+        ? "X 작가 인증이 완료된 부스입니다. 저장 시 관리자 승인 없이 즉시 지도에 반영됩니다."
+        : "제보하신 내용은 관리자 확인 및 승인 후 지도에 반영됩니다. (부스 작가님은 X 로그인 후 1회 인증 승인 시 즉시 수정 가능)";
+    }
+    if (el.saveEditBtn) {
+      el.saveEditBtn.textContent = isAuthor ? "즉시 저장하기" : "승인 요청 보내기";
+    }
+    if (el.editNoteField) {
+      el.editNoteField.classList.toggle("hidden", isAuthor);
+    }
+    if (el.verifyXAuthorBtn) {
+      el.verifyXAuthorBtn.classList.toggle("hidden", !state.xUser || isAuthor);
+    }
 
     // 메모
     el.detailMemoInput.value = state.user.memos[booth.id] || "";
@@ -783,7 +1242,7 @@
     if (!pos) return;
     const vw = el.mapViewport.clientWidth;
     const vh = el.mapViewport.clientHeight;
-    const targetScale = booth.zone === "B" ? 1.85 : 1.7;
+    const targetScale = booth.zone === "B" ? 1.85 : booth.zone === "D" ? 1.45 : 1.7;
     state.transform = {
       scale: targetScale,
       x: vw / 2 - pos.cx * targetScale,
@@ -980,6 +1439,47 @@
       el.editFormBlock.classList.toggle("hidden");
     });
 
+    if (el.addGoodsRowBtn) {
+      el.addGoodsRowBtn.addEventListener("click", () => addGoodsEditorRow());
+    }
+
+    if (el.verifyXAuthorBtn) {
+      el.verifyXAuthorBtn.addEventListener("click", async () => {
+        if (!state.selectedId) return;
+        if (!fbEnabled || !fbDb || !state.xUser) {
+          alert("먼저 X(트위터) 작가 로그인을 해주세요.");
+          return;
+        }
+        const rawBooth = BOOTHS.find((b) => b.id === state.selectedId);
+        if (!rawBooth) return;
+        const currentBooth = getBoothInfo(rawBooth);
+
+        el.verifyXAuthorBtn.disabled = true;
+        el.verifyXAuthorBtn.textContent = "신청 중...";
+        try {
+          await fbDb.collection("edit_requests").add({
+            requestType: "author_verify",
+            boothId: rawBooth.id,
+            boothCode: rawBooth.displayCode,
+            boothName: currentBooth.name,
+            sns: currentBooth.sns || "",
+            authorUid: state.xUser.uid,
+            xHandle: state.xUser.handle || "",
+            status: "pending",
+            createdAt: firebase.firestore.FieldValue.serverTimestamp()
+          });
+          alert(
+            "X 작가 인증 신청이 접수되었습니다!\n관리자가 최초 1회 승인하면 이후부터는 관리자 승인 없이 즉시 부스 정보를 수정할 수 있습니다."
+          );
+        } catch (err) {
+          alert("X 작가 인증 신청 실패: " + (err.message || err));
+        } finally {
+          el.verifyXAuthorBtn.disabled = false;
+          el.verifyXAuthorBtn.textContent = "X 작가 인증 신청";
+        }
+      });
+    }
+
     el.saveEditBtn.addEventListener("click", async () => {
       if (!state.selectedId) return;
       if (!fbEnabled || !fbDb) {
@@ -989,45 +1489,131 @@
 
       const rawBooth = BOOTHS.find((b) => b.id === state.selectedId);
       if (!rawBooth) return;
+      const currentBooth = getBoothInfo(rawBooth);
+      const isAuthor = isVerifiedAuthorForBooth(currentBooth);
 
       const name = el.editBoothNameInput.value.trim();
       const artist = el.editArtistInput.value.trim();
       const sns = el.editSnsInput.value.trim();
-      const goods = el.editGoodsInput.value
-        .split(/[\n,]+/)
-        .map((s) => s.trim())
-        .filter(Boolean);
+      const goods = collectGoodsFromEditor();
       const note = el.editNoteInput ? el.editNoteInput.value.trim() : "";
 
       if (!name && !artist && !sns && goods.length === 0) {
-        alert("부스 이름, 작가 이름, SNS, 굿즈 중 최소 한 가지는 입력해 주세요.");
+        alert("부스 이름, 작가 이름, SNS, 판매 제품 중 최소 한 가지는 입력해 주세요.");
         return;
       }
 
       el.saveEditBtn.disabled = true;
       try {
-        await fbDb.collection("edit_requests").add({
-          boothId: rawBooth.id,
-          boothCode: rawBooth.displayCode,
-          boothName: name || rawBooth.name,
-          artist,
-          sns,
-          goods,
-          note,
-          status: "pending",
-          createdAt: firebase.firestore.FieldValue.serverTimestamp()
-        });
-        el.editSavedMsg.textContent = "제보가 접수되었습니다! 관리자 승인 후 반영됩니다.";
+        if (isAuthor) {
+          await fbDb.collection("approved_booths").doc(rawBooth.id).set(
+            {
+              name: name || rawBooth.name,
+              artist,
+              sns,
+              goods,
+              authorUids: currentBooth.authorUids && currentBooth.authorUids.length
+                ? currentBooth.authorUids
+                : [state.xUser.uid],
+              updatedAt: firebase.firestore.FieldValue.serverTimestamp(),
+              updatedBy: `@${state.xUser.handle || state.xUser.uid}`
+            },
+            { merge: true }
+          );
+          el.editSavedMsg.textContent = "즉시 반영되었습니다!";
+        } else {
+          await fbDb.collection("edit_requests").add({
+            boothId: rawBooth.id,
+            boothCode: rawBooth.displayCode,
+            boothName: name || rawBooth.name,
+            artist,
+            sns,
+            goods,
+            note,
+            status: "pending",
+            createdAt: firebase.firestore.FieldValue.serverTimestamp()
+          });
+          el.editSavedMsg.textContent = "제보가 접수되었습니다! 관리자 승인 후 반영됩니다.";
+        }
         setTimeout(() => {
           el.editFormBlock.classList.add("hidden");
           el.editSavedMsg.textContent = "";
         }, 2000);
       } catch (err) {
-        alert("제보 전송 중 오류가 발생했습니다: " + err.message);
+        alert("저장 중 오류가 발생했습니다: " + err.message);
       } finally {
         el.saveEditBtn.disabled = false;
       }
     });
+
+    if (el.xLoginBtn) {
+      el.xLoginBtn.addEventListener("click", async () => {
+        if (!fbEnabled || !fbAuth) {
+          alert("Firebase 설정이 필요합니다.");
+          return;
+        }
+        if (state.xUser) {
+          if (confirm(`현재 @${state.xUser.handle || "작가"} 계정으로 로그인되어 있습니다. 로그아웃할까요?`)) {
+            state.user.xHandle = "";
+            saveUserState();
+            await fbAuth.signOut();
+          }
+          return;
+        }
+        try {
+          const provider = new firebase.auth.TwitterAuthProvider();
+          const result = await fbAuth.signInWithPopup(provider);
+          const handle =
+            (result.additionalUserInfo && result.additionalUserInfo.username) ||
+            (result.user && result.user.reloadUserInfo && result.user.reloadUserInfo.screenName) ||
+            "";
+          if (handle) {
+            state.user.xHandle = handle;
+            saveUserState();
+          }
+        } catch (err) {
+          alert("X 로그인 실패: " + err.message + "\n(Firebase 콘솔에서 Twitter/X 로그인 공급자 설정이 필요합니다.)");
+        }
+      });
+    }
+
+    if (el.cartBtn) {
+      el.cartBtn.addEventListener("click", () => {
+        renderCartModal();
+        el.cartModal.classList.remove("hidden");
+      });
+    }
+    if (el.closeCartModalBtn) {
+      el.closeCartModalBtn.addEventListener("click", () => {
+        el.cartModal.classList.add("hidden");
+      });
+    }
+    if (el.clearCartBtn) {
+      el.clearCartBtn.addEventListener("click", () => {
+        if (!state.user.cart || state.user.cart.length === 0) return;
+        if (confirm("장바구니를 모두 비울까요?")) {
+          state.user.cart = [];
+          saveUserState();
+          renderCartModal();
+        }
+      });
+    }
+    if (el.cartModal) {
+      el.cartModal.addEventListener("click", (e) => {
+        if (e.target === el.cartModal) el.cartModal.classList.add("hidden");
+      });
+    }
+
+    if (el.closeImageModalBtn) {
+      el.closeImageModalBtn.addEventListener("click", () => {
+        el.imageModal.classList.add("hidden");
+      });
+    }
+    if (el.imageModal) {
+      el.imageModal.addEventListener("click", (e) => {
+        if (e.target === el.imageModal) el.imageModal.classList.add("hidden");
+      });
+    }
 
     el.adminLoginBtn.addEventListener("click", async () => {
       if (!fbEnabled || !fbAuth) {
@@ -1108,14 +1694,39 @@
         if (state.selectedId) selectBooth(state.selectedId);
       });
 
-      // 관리자 인증 상태 감시 (이메일 노출 없이 해시 및 Firestore 권한으로 검증)
+      // 인증 상태 감시 (X 작가 로그인 + Google 관리자 로그인 분리 처리)
       fbAuth.onAuthStateChanged(async (user) => {
         if (!user) {
           state.adminUser = null;
           state.isSuperAdmin = false;
+          state.xUser = null;
           updateAdminUi();
+          updateXUi();
+          if (state.selectedId) selectBooth(state.selectedId);
           return;
         }
+
+        const isTwitter = Array.isArray(user.providerData) &&
+          user.providerData.some((p) => p && p.providerId === "twitter.com");
+
+        if (isTwitter) {
+          const handle =
+            state.user.xHandle ||
+            (user.reloadUserInfo && user.reloadUserInfo.screenName) ||
+            user.displayName ||
+            "작가";
+          state.xUser = { uid: user.uid, handle };
+          state.adminUser = null;
+          state.isSuperAdmin = false;
+          updateXUi();
+          updateAdminUi();
+          if (state.selectedId) selectBooth(state.selectedId);
+          return;
+        }
+
+        state.xUser = null;
+        updateXUi();
+
         const emailHash = await sha256Hex(user.email || "");
         const isSuper = emailHash === SUPER_ADMIN_HASH;
         let allowed = isSuper || isStaticAdminEmail(user.email);
@@ -1247,25 +1858,58 @@
     state.pendingRequests.forEach((req) => {
       const card = document.createElement("div");
       card.className = "req-card";
-      const goodsText = Array.isArray(req.goods) && req.goods.length > 0 ? req.goods.join(", ") : "(없음)";
-      const noteText = req.note ? `<div><strong>제보 메모:</strong> ${escapeHtml(req.note)}</div>` : "";
-      card.innerHTML = `
-        <div class="req-card-head">
-          <span class="req-booth-title">[${escapeHtml(req.boothCode || req.boothId)}] ${escapeHtml(req.boothName || "")}</span>
-          <span class="req-meta">대기중</span>
-        </div>
-        <div class="req-diff">
-          <div><strong>부스 이름:</strong> ${escapeHtml(req.boothName || "(변경 없음)")}</div>
-          <div><strong>작가 이름:</strong> ${escapeHtml(req.artist || "(없음)")}</div>
-          <div><strong>SNS:</strong> ${escapeHtml(req.sns || "(없음)")}</div>
-          <div><strong>파는 굿즈:</strong> ${escapeHtml(goodsText)}</div>
-          ${noteText}
-        </div>
-        <div class="req-actions">
-          <button type="button" class="btn-reject">반려</button>
-          <button type="button" class="btn-approve">승인 및 반영</button>
-        </div>
-      `;
+
+      if (req.requestType === "author_verify") {
+        const cleanHandle = String(req.xHandle || "").replace(/^@/, "");
+        const handleLink = cleanHandle
+          ? `<a class="sns-link" style="display:inline" href="https://x.com/${encodeURIComponent(cleanHandle)}" target="_blank" rel="noopener noreferrer">@${escapeHtml(cleanHandle)} ↗</a>`
+          : "(핸들 미확인)";
+        card.innerHTML = `
+          <div class="req-card-head">
+            <span class="req-booth-title">[${escapeHtml(req.boothCode || req.boothId)}] ${escapeHtml(req.boothName || "")}</span>
+            <span class="req-meta" style="background:#0f172a;color:#fff;padding:2px 8px;border-radius:999px">𝕏 작가 인증 신청</span>
+          </div>
+          <div class="req-diff">
+            <div><strong>신청 X 계정:</strong> ${handleLink}</div>
+            <div><strong>부스 등록 SNS:</strong> ${escapeHtml(req.sns || "(미등록)")}</div>
+            <div><strong>승인 시 권한:</strong> 이후 관리자 승인 없이 해당 부스 즉시 수정 가능</div>
+          </div>
+          <div class="req-actions">
+            <button type="button" class="btn-reject">반려</button>
+            <button type="button" class="btn-approve">작가 인증 승인</button>
+          </div>
+        `;
+      } else {
+        const normalizedGoods = normalizeGoodsList(req.goods);
+        const goodsText =
+          normalizedGoods.length > 0
+            ? normalizedGoods
+                .map((g) => {
+                  const stockPart = g.stock !== null && g.stock !== undefined ? ` (잔고: ${g.stock})` : "";
+                  const pricePart = g.price !== null && g.price !== undefined ? ` ${formatPrice(g.price)}` : "";
+                  return `${g.name}${stockPart}${pricePart}`;
+                })
+                .join(", ")
+            : "(없음)";
+        const noteText = req.note ? `<div><strong>제보 메모:</strong> ${escapeHtml(req.note)}</div>` : "";
+        card.innerHTML = `
+          <div class="req-card-head">
+            <span class="req-booth-title">[${escapeHtml(req.boothCode || req.boothId)}] ${escapeHtml(req.boothName || "")}</span>
+            <span class="req-meta">대기중</span>
+          </div>
+          <div class="req-diff">
+            <div><strong>부스 이름:</strong> ${escapeHtml(req.boothName || "(변경 없음)")}</div>
+            <div><strong>작가 이름:</strong> ${escapeHtml(req.artist || "(없음)")}</div>
+            <div><strong>SNS:</strong> ${escapeHtml(req.sns || "(없음)")}</div>
+            <div><strong>파는 굿즈:</strong> ${escapeHtml(goodsText)}</div>
+            ${noteText}
+          </div>
+          <div class="req-actions">
+            <button type="button" class="btn-reject">반려</button>
+            <button type="button" class="btn-approve">승인 및 반영</button>
+          </div>
+        `;
+      }
 
       card.querySelector(".btn-approve").addEventListener("click", () => approveRequest(req));
       card.querySelector(".btn-reject").addEventListener("click", () => rejectRequest(req.reqId));
@@ -1278,14 +1922,34 @@
     try {
       const batch = fbDb.batch();
       const boothRef = fbDb.collection("approved_booths").doc(req.boothId);
-      batch.set(boothRef, {
-        name: req.boothName || "",
-        artist: req.artist || "",
-        sns: req.sns || "",
-        goods: Array.isArray(req.goods) ? req.goods : [],
-        updatedAt: firebase.firestore.FieldValue.serverTimestamp(),
-        approvedBy: state.adminUser.email
-      });
+      if (req.requestType === "author_verify") {
+        if (!req.authorUid) {
+          alert("작가 UID 정보가 없어 승인할 수 없습니다.");
+          return;
+        }
+        batch.set(
+          boothRef,
+          {
+            authorUids: firebase.firestore.FieldValue.arrayUnion(req.authorUid),
+            updatedAt: firebase.firestore.FieldValue.serverTimestamp(),
+            approvedBy: state.adminUser.email
+          },
+          { merge: true }
+        );
+      } else {
+        batch.set(
+          boothRef,
+          {
+            name: req.boothName || "",
+            artist: req.artist || "",
+            sns: req.sns || "",
+            goods: Array.isArray(req.goods) ? req.goods : [],
+            updatedAt: firebase.firestore.FieldValue.serverTimestamp(),
+            approvedBy: state.adminUser.email
+          },
+          { merge: true }
+        );
+      }
       const reqRef = fbDb.collection("edit_requests").doc(req.reqId);
       batch.update(reqRef, {
         status: "approved",

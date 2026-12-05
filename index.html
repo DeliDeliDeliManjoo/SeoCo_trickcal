@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@400;500;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=1.1.3d" />
+  <link rel="stylesheet" href="styles.css?v=1.2.1" />
 </head>
 <body>
   <div class="app-shell">
@@ -21,17 +21,21 @@
           <img src="images/logo.png" alt="SeoCoTrickcal" class="brand-logo" />
           <span class="brand-badge">12월 서코</span>
           <h1>트릭컬 부스 지도</h1>
-          <span class="version-badge">v1.1.3</span>
+          <span class="version-badge">v1.2.1</span>
         </div>
         <div class="header-stats" id="headerStats">
           <div class="stat-pill" title="방문 완료 / 전체 트릭컬 부스">
             <span class="stat-label">방문</span>
-            <strong id="visitedCount">0 / 86</strong>
+            <strong id="visitedCount">0 / 95</strong>
           </div>
           <div class="stat-pill fav-pill" title="찜한 부스 수">
             <span class="stat-label">찜</span>
             <strong id="favCount">0</strong>
           </div>
+          <button type="button" id="cartBtn" class="admin-btn cart-btn" title="내 장바구니 열기">
+            🛒 <strong id="cartCount">0</strong> · <span id="cartTotalMini">0원</span>
+          </button>
+          <button type="button" id="xLoginBtn" class="admin-btn x-login-btn">작가 X 로그인</button>
           <button type="button" id="adminLoginBtn" class="admin-btn">관리자 로그인</button>
           <button type="button" id="adminInboxBtn" class="admin-btn admin-inbox-btn hidden">
             승인함 <span id="pendingBadge" class="pending-badge">0</span>
@@ -63,10 +67,13 @@
             청년부스 <span class="tab-count" id="countZoneC">59</span>
           </button>
           <button type="button" class="tab-btn" data-view="B" role="tab">
-            전문부스 <span class="tab-count" id="countZoneB">27</span>
+            전문부스 <span class="tab-count" id="countZoneB">31</span>
+          </button>
+          <button type="button" class="tab-btn" data-view="D" role="tab">
+            성덕부스 <span class="tab-count" id="countZoneD">1</span>
           </button>
           <button type="button" class="tab-btn" data-view="list" role="tab">
-            목록 <span class="tab-count" id="countFiltered">86</span>
+            목록 <span class="tab-count" id="countFiltered">95</span>
           </button>
         </div>
 
@@ -155,10 +162,13 @@
             <ul class="goods-list" id="detailGoodsList"></ul>
           </div>
 
-          <!-- 사용자 정보 수정 제보 폼 (관리자 승인 후 반영) -->
+          <!-- 사용자 정보 수정 제보 / 작가 자율 수정 폼 -->
           <div class="detail-block edit-form hidden" id="editFormBlock">
-            <h3>정보 수정 제보하기</h3>
-            <p class="edit-notice">제보하신 내용은 관리자 확인 및 승인 후 지도에 반영됩니다.</p>
+            <div class="block-title-row">
+              <h3 id="editFormTitle">정보 수정 제보하기</h3>
+              <button type="button" id="verifyXAuthorBtn" class="x-verify-btn hidden">X 작가 인증 신청</button>
+            </div>
+            <p class="edit-notice" id="editFormNotice">제보하신 내용은 관리자 확인 및 승인 후 지도에 반영됩니다. (부스 작가님은 X 로그인 후 즉시 수정 가능)</p>
             <label class="field-label">
               부스 이름
               <input type="text" id="editBoothNameInput" placeholder="예: 뾰네 그림가게" />
@@ -171,11 +181,14 @@
               작가 SNS 주소 (쉼표로 구분)
               <input type="text" id="editSnsInput" placeholder="https://x.com/..." />
             </label>
-            <label class="field-label">
-              파는 굿즈 (쉼표 또는 줄바꿈으로 구분)
-              <textarea id="editGoodsInput" rows="3" placeholder="예: 아크릴 스탠드, 코롯토, 스티커"></textarea>
-            </label>
-            <label class="field-label">
+            <div class="field-label">
+              <div class="block-title-row">
+                <span id="editGoodsLabel">판매 제품 (이름 · 가격 · 이미지)</span>
+                <button type="button" id="addGoodsRowBtn" class="add-goods-btn">+ 제품 추가</button>
+              </div>
+              <div id="editGoodsRows" class="edit-goods-rows"></div>
+            </div>
+            <label class="field-label" id="editNoteField">
               제보 메모 / 출처 링크 (선택)
               <input type="text" id="editNoteInput" placeholder="예: 코믹인포 또는 X 인포 링크" />
             </label>
@@ -199,8 +212,34 @@
 
     <footer class="app-footer">
       <div>Made by DelideliDeliManjoo with colalover</div>
-      <div class="footer-sub">Thanks to top1stcat · v1.1.3</div>
+      <div class="footer-sub">Thanks to top1stcat · v1.2.1</div>
     </footer>
+  </div>
+
+  <!-- 장바구니 모달 -->
+  <div class="modal-backdrop hidden" id="cartModal">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div>
+          <h2>🛒 내 장바구니</h2>
+          <p class="modal-sub" id="cartModalSub">총 0개 · 0원</p>
+        </div>
+        <div class="modal-header-actions">
+          <button type="button" id="clearCartBtn" class="backup-btn">전체 비우기</button>
+          <button type="button" id="closeCartModalBtn" class="close-detail-btn" aria-label="닫기">✕</button>
+        </div>
+      </div>
+      <div class="modal-body" id="cartItemsList"></div>
+    </div>
+  </div>
+
+  <!-- 이미지 확대 모달 -->
+  <div class="modal-backdrop hidden" id="imageModal">
+    <div class="image-modal-box">
+      <button type="button" id="closeImageModalBtn" class="close-detail-btn image-modal-close" aria-label="닫기">✕</button>
+      <img id="imageModalImg" src="" alt="제품 이미지" />
+      <div id="imageModalCaption" class="image-modal-caption"></div>
+    </div>
   </div>
 
   <!-- 관리자 승인함 모달 -->
@@ -237,8 +276,8 @@
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-analytics-compat.js"></script>
 
-  <script src="data/firebase-config.js?v=1.1.3e"></script>
-  <script src="data/booths.js?v=1.1.3e"></script>
-  <script src="app.js?v=1.1.3e"></script>
+  <script src="data/firebase-config.js?v=1.2.1"></script>
+  <script src="data/booths.js?v=1.2.1"></script>
+  <script src="app.js?v=1.2.1"></script>
 </body>
 </html>
