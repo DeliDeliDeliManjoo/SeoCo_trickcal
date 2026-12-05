@@ -1000,6 +1000,30 @@
     return result;
   }
 
+  function generateRandomString(len = 48) {
+    const chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~";
+    const arr = new Uint8Array(len);
+    crypto.getRandomValues(arr);
+    return Array.from(arr, (b) => chars[b % chars.length]).join("");
+  }
+
+  async function sha256Base64Url(plain) {
+    const data = new TextEncoder().encode(plain);
+    const hash = await crypto.subtle.digest("SHA-256", data);
+    const bytes = new Uint8Array(hash);
+    let binary = "";
+    for (let i = 0; i < bytes.length; i++) binary += String.fromCharCode(bytes[i]);
+    return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  }
+
+  function getXAuthConfig() {
+    const cfg = window.X_AUTH_CONFIG || {};
+    return {
+      clientId: String(cfg.clientId || "").trim(),
+      workerUrl: String(cfg.workerUrl || "").trim().replace(/\/+$/, "")
+    };
+  }
+
   function updateXUi() {
     if (!el.xLoginBtn) return;
     if (state.xUser) {
@@ -1164,7 +1188,7 @@
     if (el.editFormNotice) {
       el.editFormNotice.textContent = isAuthor
         ? "X 작가 인증이 완료된 부스입니다. 저장 시 관리자 승인 없이 즉시 지도에 반영됩니다."
-        : "제보하신 내용은 관리자 확인 및 승인 후 지도에 반영됩니다. (부스 작가님은 X 로그인 후 1회 인증 승인 시 즉시 수정 가능)";
+        : "제보하신 내용은 관리자 확인 및 승인 후 지도에 반영됩니다. (부스 작가님은 X 로그인 후 즉시 수정 가능)";
     }
     if (el.saveEditBtn) {
       el.saveEditBtn.textContent = isAuthor ? "즉시 저장하기" : "승인 요청 보내기";
@@ -1173,7 +1197,7 @@
       el.editNoteField.classList.toggle("hidden", isAuthor);
     }
     if (el.verifyXAuthorBtn) {
-      el.verifyXAuthorBtn.classList.toggle("hidden", !state.xUser || isAuthor);
+      el.verifyXAuthorBtn.classList.toggle("hidden", !state.xUser || isAuthor || !booth.sns);
     }
 
     // 메모
@@ -1446,36 +1470,37 @@
     if (el.verifyXAuthorBtn) {
       el.verifyXAuthorBtn.addEventListener("click", async () => {
         if (!state.selectedId) return;
-        if (!fbEnabled || !fbDb || !state.xUser) {
-          alert("먼저 X(트위터) 작가 로그인을 해주세요.");
+        const { workerUrl } = getXAuthConfig();
+        if (!workerUrl) {
+          alert("data/firebase-config.js의 X_AUTH_CONFIG.workerUrl을 먼저 설정해 주세요.");
           return;
         }
-        const rawBooth = BOOTHS.find((b) => b.id === state.selectedId);
-        if (!rawBooth) return;
-        const currentBooth = getBoothInfo(rawBooth);
+        if (!fbEnabled || !fbAuth || !fbAuth.currentUser || !state.xUser) {
+          alert("먼저 상단의 '𝕏 작가 로그인'을 해주세요.");
+          return;
+        }
 
         el.verifyXAuthorBtn.disabled = true;
-        el.verifyXAuthorBtn.textContent = "신청 중...";
+        el.verifyXAuthorBtn.textContent = "자동 인증 중...";
         try {
-          await fbDb.collection("edit_requests").add({
-            requestType: "author_verify",
-            boothId: rawBooth.id,
-            boothCode: rawBooth.displayCode,
-            boothName: currentBooth.name,
-            sns: currentBooth.sns || "",
-            authorUid: state.xUser.uid,
-            xHandle: state.xUser.handle || "",
-            status: "pending",
-            createdAt: firebase.firestore.FieldValue.serverTimestamp()
+          const idToken = await fbAuth.currentUser.getIdToken();
+          const res = await fetch(`${workerUrl}/verify-booth`, {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              Authorization: `Bearer ${idToken}`
+            },
+            body: JSON.stringify({ boothId: state.selectedId })
           });
-          alert(
-            "X 작가 인증 신청이 접수되었습니다!\n관리자가 최초 1회 승인하면 이후부터는 관리자 승인 없이 즉시 부스 정보를 수정할 수 있습니다."
-          );
+          const data = await res.json();
+          if (!res.ok) throw new Error(data.error || "인증 실패");
+          alert(data.message || "X 작가 인증이 완료되었습니다!");
+          selectBooth(state.selectedId);
         } catch (err) {
-          alert("X 작가 인증 신청 실패: " + (err.message || err));
+          alert("X 작가 인증 실패: " + (err.message || err));
         } finally {
           el.verifyXAuthorBtn.disabled = false;
-          el.verifyXAuthorBtn.textContent = "X 작가 인증 신청";
+          el.verifyXAuthorBtn.textContent = "X 작가 인증하기";
         }
       });
     }
@@ -1554,25 +1579,40 @@
         }
         if (state.xUser) {
           if (confirm(`현재 @${state.xUser.handle || "작가"} 계정으로 로그인되어 있습니다. 로그아웃할까요?`)) {
+            state.user.loginRole = "";
             state.user.xHandle = "";
             saveUserState();
             await fbAuth.signOut();
           }
           return;
         }
+        const { clientId, workerUrl } = getXAuthConfig();
+        if (!clientId || !workerUrl) {
+          alert("X OAuth 2.0 연동을 위해 data/firebase-config.js에 workerUrl을 입력해 주세요.");
+          return;
+        }
         try {
-          const provider = new firebase.auth.TwitterAuthProvider();
-          const result = await fbAuth.signInWithPopup(provider);
-          const handle =
-            (result.additionalUserInfo && result.additionalUserInfo.username) ||
-            (result.user && result.user.reloadUserInfo && result.user.reloadUserInfo.screenName) ||
-            "";
-          if (handle) {
-            state.user.xHandle = handle;
-            saveUserState();
-          }
+          const codeVerifier = generateRandomString(64);
+          const codeChallenge = await sha256Base64Url(codeVerifier);
+          const oauthState = generateRandomString(24);
+          const redirectUri = `${window.location.origin}${window.location.pathname}`;
+
+          sessionStorage.setItem("x_oauth_verifier", codeVerifier);
+          sessionStorage.setItem("x_oauth_state", oauthState);
+          sessionStorage.setItem("x_oauth_redirect", redirectUri);
+
+          const authUrl = new URL("https://twitter.com/i/oauth2/authorize");
+          authUrl.searchParams.set("response_type", "code");
+          authUrl.searchParams.set("client_id", clientId);
+          authUrl.searchParams.set("redirect_uri", redirectUri);
+          authUrl.searchParams.set("scope", "users.read tweet.read");
+          authUrl.searchParams.set("state", oauthState);
+          authUrl.searchParams.set("code_challenge", codeChallenge);
+          authUrl.searchParams.set("code_challenge_method", "S256");
+
+          window.location.href = authUrl.toString();
         } catch (err) {
-          alert("X 로그인 실패: " + err.message + "\n(Firebase 콘솔에서 Twitter/X 로그인 공급자 설정이 필요합니다.)");
+          alert("X 로그인 시작 실패: " + err.message);
         }
       });
     }
@@ -1621,6 +1661,8 @@
         return;
       }
       try {
+        state.user.loginRole = "admin";
+        saveUserState();
         const provider = new firebase.auth.GoogleAuthProvider();
         provider.setCustomParameters({ prompt: "select_account" });
         await fbAuth.signInWithPopup(provider);
@@ -1630,6 +1672,8 @@
     });
 
     el.adminLogoutBtn.addEventListener("click", async () => {
+      state.user.loginRole = "";
+      saveUserState();
       if (fbAuth) await fbAuth.signOut();
     });
 
@@ -1665,6 +1709,54 @@
     });
   }
 
+  async function handleXRedirectCallback() {
+    const params = new URLSearchParams(window.location.search);
+    const code = params.get("code");
+    const returnedState = params.get("state");
+    const errParam = params.get("error");
+
+    if (errParam) {
+      window.history.replaceState({}, document.title, window.location.pathname);
+      alert("X 로그인이 취소되었거나 실패했습니다: " + errParam);
+      return;
+    }
+    if (!code || !returnedState) return;
+
+    const savedState = sessionStorage.getItem("x_oauth_state");
+    const codeVerifier = sessionStorage.getItem("x_oauth_verifier");
+    const redirectUri = sessionStorage.getItem("x_oauth_redirect") || `${window.location.origin}${window.location.pathname}`;
+    sessionStorage.removeItem("x_oauth_state");
+    sessionStorage.removeItem("x_oauth_verifier");
+    sessionStorage.removeItem("x_oauth_redirect");
+    window.history.replaceState({}, document.title, window.location.pathname);
+
+    if (!savedState || savedState !== returnedState || !codeVerifier) {
+      alert("보안 검증(state)에 실패했습니다. 다시 로그인해 주세요.");
+      return;
+    }
+
+    const { workerUrl } = getXAuthConfig();
+    if (!workerUrl) return;
+
+    try {
+      const res = await fetch(`${workerUrl}/auth/x`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ code, codeVerifier, redirectUri })
+      });
+      const data = await res.json();
+      if (!res.ok || !data.customToken) {
+        throw new Error(data.error || "X 로그인 인증에 실패했습니다.");
+      }
+      state.user.loginRole = "author";
+      state.user.xHandle = data.xHandle || "";
+      saveUserState();
+      await fbAuth.signInWithCustomToken(data.customToken);
+    } catch (err) {
+      alert("X 로그인 처리 실패: " + (err.message || err));
+    }
+  }
+
   // ================= Firebase 초기화 & 관리자 승인 =================
   function initFirebase() {
     const cfg = window.FIREBASE_CONFIG;
@@ -1682,6 +1774,9 @@
       fbAuth = firebase.auth();
       fbDb = firebase.firestore();
       fbEnabled = true;
+
+      // X OAuth 2.0 리디렉션 콜백 처리
+      handleXRedirectCallback();
 
       // 승인된 부스 정보 실시간 구독 (모든 사용자에게 표시)
       fbDb.collection("approved_booths").onSnapshot((snap) => {
@@ -1706,16 +1801,14 @@
           return;
         }
 
-        const isTwitter = Array.isArray(user.providerData) &&
-          user.providerData.some((p) => p && p.providerId === "twitter.com");
-
-        if (isTwitter) {
-          const handle =
-            state.user.xHandle ||
-            (user.reloadUserInfo && user.reloadUserInfo.screenName) ||
-            user.displayName ||
-            "작가";
-          state.xUser = { uid: user.uid, handle };
+        if (user.uid.startsWith("x:") || state.user.loginRole === "author") {
+          let claimHandle = "";
+          try {
+            const tokenRes = await user.getIdTokenResult();
+            claimHandle = (tokenRes && tokenRes.claims && tokenRes.claims.xHandle) || "";
+          } catch (_) {}
+          const handle = claimHandle || state.user.xHandle || user.displayName || "작가";
+          state.xUser = { uid: user.uid, handle, email: user.email || "" };
           state.adminUser = null;
           state.isSuperAdmin = false;
           updateXUi();
@@ -1870,7 +1963,8 @@
             <span class="req-meta" style="background:#0f172a;color:#fff;padding:2px 8px;border-radius:999px">𝕏 작가 인증 신청</span>
           </div>
           <div class="req-diff">
-            <div><strong>신청 X 계정:</strong> ${handleLink}</div>
+            <div><strong>신청 X 아이디:</strong> ${handleLink}</div>
+            <div><strong>신청 Google 계정:</strong> ${escapeHtml(req.authorEmail || "(미확인)")}</div>
             <div><strong>부스 등록 SNS:</strong> ${escapeHtml(req.sns || "(미등록)")}</div>
             <div><strong>승인 시 권한:</strong> 이후 관리자 승인 없이 해당 부스 즉시 수정 가능</div>
           </div>

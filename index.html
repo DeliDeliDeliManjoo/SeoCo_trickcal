@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@400;500;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=1.2.1b" />
+  <link rel="stylesheet" href="styles.css?v=1.2.1d" />
 </head>
 <body>
   <div class="app-shell">
@@ -26,7 +26,7 @@
         <div class="header-stats" id="headerStats">
           <div class="stat-pill" title="방문 완료 / 전체 트릭컬 부스">
             <span class="stat-label">방문</span>
-            <strong id="visitedCount">0 / 95</strong>
+            <strong id="visitedCount">0 / 94</strong>
           </div>
           <div class="stat-pill fav-pill" title="찜한 부스 수">
             <span class="stat-label">찜</span>
@@ -35,7 +35,7 @@
           <button type="button" id="cartBtn" class="admin-btn cart-btn" title="내 장바구니 열기">
             🛒 <strong id="cartCount">0</strong> · <span id="cartTotalMini">0원</span>
           </button>
-          <button type="button" id="xLoginBtn" class="admin-btn x-login-btn">작가 X 로그인</button>
+          <button type="button" id="xLoginBtn" class="admin-btn x-login-btn">𝕏 작가 로그인</button>
           <button type="button" id="adminLoginBtn" class="admin-btn">관리자 로그인</button>
           <button type="button" id="adminInboxBtn" class="admin-btn admin-inbox-btn hidden">
             승인함 <span id="pendingBadge" class="pending-badge">0</span>
@@ -166,7 +166,7 @@
           <div class="detail-block edit-form hidden" id="editFormBlock">
             <div class="block-title-row">
               <h3 id="editFormTitle">정보 수정 제보하기</h3>
-              <button type="button" id="verifyXAuthorBtn" class="x-verify-btn hidden">X 작가 인증 신청</button>
+              <button type="button" id="verifyXAuthorBtn" class="x-verify-btn hidden">X 작가 인증하기</button>
             </div>
             <p class="edit-notice" id="editFormNotice">제보하신 내용은 관리자 확인 및 승인 후 지도에 반영됩니다. (부스 작가님은 X 로그인 후 즉시 수정 가능)</p>
             <label class="field-label">
@@ -276,8 +276,8 @@
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-analytics-compat.js"></script>
 
-  <script src="data/firebase-config.js?v=1.2.1b"></script>
-  <script src="data/booths.js?v=1.2.1b"></script>
-  <script src="app.js?v=1.2.1b"></script>
+  <script src="data/firebase-config.js?v=1.2.1d"></script>
+  <script src="data/booths.js?v=1.2.1d"></script>
+  <script src="app.js?v=1.2.1d"></script>
 </body>
 </html>
