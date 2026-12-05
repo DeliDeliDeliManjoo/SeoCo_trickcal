@@ -1,4 +1,4 @@
-// 12월 서울 코믹페스티벌 (WINTER 2026) - 트릭컬 부스 데이터 (총 95개)
+// 12월 서울 코믹페스티벌 (WINTER 2026) - 트릭컬 부스 데이터 (총 94개)
 // 2026-12-04 백업본 우선 적용 + top1stcat님 제공 PDF 반영 (v1.2.1)
 window.BOOTHS_DATA = [
   { "id": "CA_07-08", "displayCode": "CA 07-08", "zone": "C", "line": "CA", "numbers": [7, 8], "name": "셰이디가 좋다", "artist": "", "sns": "", "goods": [] },
@@ -87,7 +87,6 @@ window.BOOTHS_DATA = [
   { "id": "BM_26", "displayCode": "BM 26", "zone": "B", "line": "BM", "numbers": [26], "name": "Neroro", "artist": "Nirheart", "sns": "https://www.instagram.com/nirheart_k/", "goods": [] },
   { "id": "BM_53", "displayCode": "BM 53", "zone": "B", "line": "BM", "numbers": [53], "name": "피라의 짭품점", "artist": "", "sns": "", "goods": [] },
   { "id": "BM_54", "displayCode": "BM 54", "zone": "B", "line": "BM", "numbers": [54], "name": "깎아 만든 황크", "artist": "깎아 만든 황크", "sns": "https://x.com/Ggagga_made", "goods": [] },
-  { "id": "CH_13", "displayCode": "CH 13", "zone": "C", "line": "CH", "numbers": [13], "name": "모든게 오시", "artist": "BOKA 5252", "sns": "https://x.com/BOKA_MAN55", "goods": [] },
   { "id": "CJ_15", "displayCode": "CJ 15", "zone": "C", "line": "CJ", "numbers": [15], "name": "트림컬 컴퍼니", "artist": "라임이당", "sns": "https://x.com/limeyeedang", "goods": [] },
   { "id": "CU_26", "displayCode": "CU 26", "zone": "C", "line": "CU", "numbers": [26], "name": "댕글콘 공방", "artist": "거북새", "sns": "https://x.com/J__turtle", "goods": [] },
   { "id": "CW_09", "displayCode": "CW 09", "zone": "C", "line": "CW", "numbers": [9], "name": "동구리 잡지사", "artist": "동구리 잡지사", "sns": "https://x.com/DonguriMoney", "goods": [] },

@@ -11,3 +11,9 @@ window.FIREBASE_CONFIG = {
   appId: "1:464494587816:web:95c13e93b2dec8844b379d",
   measurementId: "G-D1J4XWRFV7"
 };
+
+// X OAuth 2.0 + Cloudflare Worker 설정 (무료 플랜 자동 작가 인증용)
+window.X_AUTH_CONFIG = {
+  clientId: "U3diY2ZoeE40azFLendNLUxudEs6MTpjaQ",
+  workerUrl: "https://seoco-x-auth.hyunmokjo110610.workers.dev"
+};
