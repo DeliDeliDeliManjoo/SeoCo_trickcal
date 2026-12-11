@@ -1,0 +1,25 @@
+{
+  "name": "12월 서울 코믹페스티벌 — 트릭컬 부스 지도",
+  "short_name": "서코 트릭컬",
+  "description": "12월 서울 코믹페스티벌 트릭컬 부스 위치, 굿즈·가격, 장바구니, 실시간 혼잡도 지도",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#f3f9e8",
+  "theme_color": "#72b83a",
+  "icons": [
+    {
+      "src": "images/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "images/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

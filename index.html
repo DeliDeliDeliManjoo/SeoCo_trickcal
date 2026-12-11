@@ -5,6 +5,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>12월 서울 코믹페스티벌 — 트릭컬 부스 지도</title>
   <link rel="icon" type="image/png" href="images/logo.png" />
+  <link rel="manifest" href="manifest.json" />
+  <meta name="theme-color" content="#72b83a" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="서코 트릭컬" />
+  <link rel="apple-touch-icon" href="images/icon-192.png" />
   <meta property="og:title" content="12월 서울 코믹페스티벌 — 트릭컬 부스 지도" />
   <meta property="og:image" content="images/logo.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -296,5 +302,12 @@
   <script src="data/firebase-config.js?v=1.2.1g"></script>
   <script src="data/booths.js?v=1.2.1g"></script>
   <script src="app.js?v=1.2.1g"></script>
+  <script>
+    if ("serviceWorker" in navigator) {
+      window.addEventListener("load", () => {
+        navigator.serviceWorker.register("./sw.js").catch(() => {});
+      });
+    }
+  </script>
 </body>
 </html>
