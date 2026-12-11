@@ -1,11 +1,11 @@
-const CACHE_NAME = "seoco-trickcal-v1.2.1";
+const CACHE_NAME = "seoco-trickcal-v1.3.0";
 const CORE_ASSETS = [
   "./",
   "./index.html",
-  "./styles.css?v=1.2.1g",
-  "./app.js?v=1.2.1g",
-  "./data/booths.js?v=1.2.1g",
-  "./data/firebase-config.js?v=1.2.1g",
+  "./styles.css?v=1.3.0",
+  "./app.js?v=1.3.0",
+  "./data/booths.js?v=1.3.0",
+  "./data/firebase-config.js?v=1.3.0",
   "./images/logo.png",
   "./images/icon-192.png",
   "./images/icon-512.png"
