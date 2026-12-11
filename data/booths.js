@@ -1,5 +1,5 @@
-// 12월 서울 코믹페스티벌 (WINTER 2026) - 트릭컬 부스 데이터 (총 98개)
-// 2026-12-11 백업본 + 코믹월드 공식 배치도 + 인포 이미지/썸네일 반영 (v1.2.1)
+// 12월 서울 코믹페스티벌 (WINTER 2026) - 트릭컬 부스 데이터 (총 99개)
+// 2026-12-11 백업본 + 코믹월드 공식 배치도 + 인포 이미지/썸네일 반영 (v1.3.0)
 window.BOOTHS_DATA = [
   { "id": "CA_07-08", "displayCode": "CA 07-08", "zone": "C", "line": "CA", "numbers": [7, 8], "name": "셰이디가 좋다", "artist": "", "sns": "", "days": "양일", "goods": [] },
   { "id": "CA_17-18", "displayCode": "CA 17-18", "zone": "C", "line": "CA", "numbers": [17, 18], "name": "영춘문고", "artist": "신흑구", "sns": "https://x.com/new_black_ball", "days": "양일", "goods": [{"name":"고독한 폭식가 1~4 (B5 32P 만화)","price":10000,"imageUrl":"images/goods/ca17_01.jpg"}, {"name":"고독한 폭식가 V (신간/B5 32P 만화)","price":10000,"imageUrl":"images/goods/ca17_02.jpg"}, {"name":"영원살이세로스탠드","price":15000,"imageUrl":"images/goods/ca17_03.jpg"}, {"name":"가로교단 스탠드","price":15000,"imageUrl":"images/goods/ca17_04.jpg"}] },
@@ -98,5 +98,6 @@ window.BOOTHS_DATA = [
   { "id": "CV_43", "displayCode": "CV 43", "zone": "C", "line": "CV", "numbers": [43], "name": "에르핀의 단골맛집", "artist": "UNVXRS", "sns": "https://x.com/UNVXRS", "days": "토요일", "goods": [] },
   { "id": "CU_42", "displayCode": "CU 42", "zone": "C", "line": "CU", "numbers": [42], "name": "고딩노조", "artist": "", "sns": "", "days": "양일", "goods": [] },
   { "id": "BF_83-84", "displayCode": "BF 83-84", "zone": "B", "line": "BF", "numbers": [83, 84], "name": "종합병동", "artist": "almondu_man", "sns": "https://x.com/almondu_man", "days": "양일", "goods": [] },
-  { "id": "BA_47-48", "displayCode": "BA 47-48", "zone": "B", "line": "BA", "numbers": [47, 48], "name": "폭스점프 스튜디오", "artist": "폭스점프 스튜디오", "sns": "https://x.com/Foxjump_studio, https://arca.live/b/trickcal/191874557?p=1", "days": "양일", "goods": [{"name":"키캡 (시즌 1 / 시즌 2)","price":23000}, {"name":"30cm 우로스 피규어 (예약)","price":200000}, {"name":"30cm 메피키 피규어 (예약)","price":250000}] }
+  { "id": "BA_47-48", "displayCode": "BA 47-48", "zone": "B", "line": "BA", "numbers": [47, 48], "name": "폭스점프 스튜디오", "artist": "폭스점프 스튜디오", "sns": "https://x.com/Foxjump_studio, https://arca.live/b/trickcal/191874557?p=1", "days": "양일", "goods": [{"name":"키캡 (시즌 1 / 시즌 2)","price":23000}, {"name":"30cm 우로스 피규어 (예약)","price":200000}, {"name":"30cm 메피키 피규어 (예약)","price":250000}] },
+  { "id": "CQ_33", "displayCode": "CQ 33", "zone": "C", "line": "CQ", "numbers": [33], "name": "보석빛 도트", "artist": "", "sns": "https://x.com/qhtjr1116", "days": "양일", "goods": [{"name":"아크릴 키링","price":6000,"imageUrl":"images/goods/cq33_01.jpg"}, {"name":"아크릴 스탠드","price":12000,"imageUrl":"images/goods/cq33_02.jpg"}, {"name":"엽서","price":1000,"imageUrl":"images/goods/cq33_03.jpg"}] }
 ];
