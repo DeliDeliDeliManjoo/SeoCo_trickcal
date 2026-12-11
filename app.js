@@ -63,6 +63,8 @@
     selectedId: null,
     user: loadUserState(),
     approvedBooths: {}, // Firestore에서 불러온 관리자 승인 데이터
+    congestion: {}, // Firestore에서 불러온 실시간 현장 혼잡도
+    congestionCooldowns: {}, // 부스별 제보 쿨타임 (ms)
     pendingRequests: [], // 관리자 전용 대기 목록
     extraAdmins: [], // Firestore admins 컬렉션에서 불러온 추가 관리자 목록
     adminUser: null,
@@ -103,6 +105,8 @@
     detailZoneBadge: document.getElementById("detailZoneBadge"),
     detailCode: document.getElementById("detailCode"),
     detailDayBadge: document.getElementById("detailDayBadge"),
+    detailCongestionStatus: document.getElementById("detailCongestionStatus"),
+    congestionBtnGroup: document.getElementById("congestionBtnGroup"),
     detailName: document.getElementById("detailName"),
     detailBoothNameText: document.getElementById("detailBoothNameText"),
     detailArtist: document.getElementById("detailArtist"),
@@ -213,6 +217,35 @@
     if (days === "토요일") return "is-sat";
     if (days === "일요일") return "is-sun";
     return "is-both";
+  }
+
+  const CONGESTION_META = {
+    smooth: { label: "여유", cls: "is-smooth", color: "#22c55e" },
+    normal: { label: "보통", cls: "is-normal", color: "#f59e0b" },
+    busy: { label: "혼잡", cls: "is-busy", color: "#ef4444" },
+    very_busy: { label: "매우 혼잡", cls: "is-very-busy", color: "#991b1b" }
+  };
+
+  function formatRelativeTime(ts) {
+    if (!ts) return "방금 전";
+    const ms = typeof ts.toMillis === "function" ? ts.toMillis() : Number(ts);
+    if (!Number.isFinite(ms) || ms <= 0) return "방금 전";
+    const diffMin = Math.max(0, Math.floor((Date.now() - ms) / 60000));
+    if (diffMin < 1) return "방금 전";
+    if (diffMin < 60) return `${diffMin}분 전`;
+    const diffHour = Math.floor(diffMin / 60);
+    if (diffHour < 24) return `${diffHour}시간 전`;
+    return `${Math.floor(diffHour / 24)}일 전`;
+  }
+
+  function getBoothCongestion(boothId) {
+    const raw = state.congestion[boothId];
+    if (!raw || !CONGESTION_META[raw.level]) return null;
+    return {
+      level: raw.level,
+      ...CONGESTION_META[raw.level],
+      timeText: formatRelativeTime(raw.updatedAt)
+    };
   }
 
   function saveUserState() {
@@ -712,8 +745,9 @@
       "data-booth-id": booth.id
     });
 
+    const cong = getBoothCongestion(booth.id);
     const titleEl = createSvgEl("title");
-    titleEl.textContent = `[${info.displayCode}] ${info.name}`;
+    titleEl.textContent = `[${info.displayCode}] ${info.name}${cong ? ` (${cong.label} · ${cong.timeText})` : ""}`;
     g.appendChild(titleEl);
 
     const rect = createSvgEl("rect", {
@@ -724,6 +758,18 @@
       class: "booth-rect"
     });
     g.appendChild(rect);
+
+    if (cong) {
+      g.appendChild(
+        createSvgEl("circle", {
+          cx: x + w - 5,
+          cy: y + 5,
+          r: 3.8,
+          fill: cong.color,
+          class: "svg-congestion-dot"
+        })
+      );
+    }
 
     const shortLabel =
       booth.numbers.length > 1
@@ -775,12 +821,18 @@
               .join("")
           : `<span style="color: var(--text-muted)">굿즈 정보 미등록</span>`;
 
+      const cong = getBoothCongestion(info.id);
+      const congBadge = cong
+        ? `<span class="congestion-badge ${cong.cls}">${cong.label} · ${escapeHtml(cong.timeText)}</span>`
+        : "";
+
       card.innerHTML = `
         <div class="booth-card-top">
           <div class="card-badges">
             <span class="zone-badge">${info.zone}구역</span>
             <span class="code-badge">${escapeHtml(info.displayCode)}</span>
             <span class="day-badge ${getDayBadgeClass(info.days)}">${escapeHtml(info.days)}</span>
+            ${congBadge}
           </div>
           <div class="card-status-icons">${favIcon} ${visIcon}</div>
         </div>
@@ -1064,6 +1116,18 @@
     if (el.detailDayBadge) {
       el.detailDayBadge.textContent = booth.days || "양일";
       el.detailDayBadge.className = `day-badge ${getDayBadgeClass(booth.days)}`;
+    }
+
+    const cong = getBoothCongestion(booth.id);
+    if (el.detailCongestionStatus) {
+      el.detailCongestionStatus.textContent = cong
+        ? `현재: ${cong.label} (${cong.timeText})`
+        : "아직 제보 없음";
+    }
+    if (el.congestionBtnGroup) {
+      el.congestionBtnGroup.querySelectorAll(".congestion-btn").forEach((btn) => {
+        btn.classList.toggle("active", !!(cong && btn.dataset.level === cong.level));
+      });
     }
     el.detailName.textContent = booth.name;
     el.detailBoothNameText.textContent = booth.name;
@@ -1483,6 +1547,40 @@
       el.editFormBlock.classList.toggle("hidden");
     });
 
+    if (el.congestionBtnGroup) {
+      el.congestionBtnGroup.addEventListener("click", async (e) => {
+        const btn = e.target.closest(".congestion-btn");
+        if (!btn || !state.selectedId) return;
+        if (!fbEnabled || !fbDb) {
+          alert("실시간 혼잡도 기능은 Firebase 연결이 필요합니다.");
+          return;
+        }
+        const level = btn.dataset.level;
+        const boothId = state.selectedId;
+        const now = Date.now();
+        const lastAt = state.congestionCooldowns[boothId] || 0;
+        if (now - lastAt < 60000) {
+          const remain = Math.ceil((60000 - (now - lastAt)) / 1000);
+          alert(`도배 방지를 위해 ${remain}초 후 다시 제보할 수 있습니다.`);
+          return;
+        }
+        state.congestionCooldowns[boothId] = now;
+        try {
+          const rawBooth = BOOTHS.find((b) => b.id === boothId);
+          const info = rawBooth ? getBoothInfo(rawBooth) : null;
+          const isAuthor = info ? isVerifiedAuthorForBooth(info) : false;
+          await fbDb.collection("booth_congestion").doc(boothId).set({
+            level,
+            updatedAt: firebase.firestore.FieldValue.serverTimestamp(),
+            reporterType: isAuthor ? "author" : "visitor"
+          });
+        } catch (err) {
+          delete state.congestionCooldowns[boothId];
+          alert("혼잡도 제보 실패: " + err.message);
+        }
+      });
+    }
+
     if (el.addGoodsRowBtn) {
       el.addGoodsRowBtn.addEventListener("click", () => addGoodsEditorRow());
     }
@@ -1805,6 +1903,17 @@
           next[doc.id] = doc.data();
         });
         state.approvedBooths = next;
+        refreshAll();
+        if (state.selectedId) selectBooth(state.selectedId);
+      });
+
+      // 실시간 현장 혼잡도 구독 (모든 사용자에게 표시)
+      fbDb.collection("booth_congestion").onSnapshot((snap) => {
+        const next = {};
+        snap.forEach((doc) => {
+          next[doc.id] = doc.data();
+        });
+        state.congestion = next;
         refreshAll();
         if (state.selectedId) selectBooth(state.selectedId);
       });

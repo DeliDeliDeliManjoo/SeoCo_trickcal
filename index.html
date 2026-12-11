@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@400;500;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=1.2.1f" />
+  <link rel="stylesheet" href="styles.css?v=1.2.1g" />
 </head>
 <body>
   <div class="app-shell">
@@ -156,6 +156,20 @@
             <div class="quick-search-row" id="quickSearchRow"></div>
           </div>
 
+          <!-- 실시간 현장 혼잡도 -->
+          <div class="detail-block congestion-card" id="detailCongestionBlock">
+            <div class="block-title-row">
+              <h3>실시간 현장 혼잡도</h3>
+              <span class="congestion-status-text" id="detailCongestionStatus">아직 제보 없음</span>
+            </div>
+            <div class="congestion-btn-group" id="congestionBtnGroup">
+              <button type="button" class="congestion-btn is-smooth" data-level="smooth">여유</button>
+              <button type="button" class="congestion-btn is-normal" data-level="normal">보통</button>
+              <button type="button" class="congestion-btn is-busy" data-level="busy">혼잡</button>
+              <button type="button" class="congestion-btn is-very-busy" data-level="very_busy">매우 혼잡</button>
+            </div>
+          </div>
+
           <!-- 파는 굿즈 -->
           <div class="detail-block">
             <div class="block-title-row">
@@ -279,8 +293,8 @@
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-analytics-compat.js"></script>
 
-  <script src="data/firebase-config.js?v=1.2.1f"></script>
-  <script src="data/booths.js?v=1.2.1f"></script>
-  <script src="app.js?v=1.2.1f"></script>
+  <script src="data/firebase-config.js?v=1.2.1g"></script>
+  <script src="data/booths.js?v=1.2.1g"></script>
+  <script src="app.js?v=1.2.1g"></script>
 </body>
 </html>
