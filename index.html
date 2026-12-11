@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@400;500;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=1.2.1e" />
+  <link rel="stylesheet" href="styles.css?v=1.2.1f" />
 </head>
 <body>
   <div class="app-shell">
@@ -26,7 +26,7 @@
         <div class="header-stats" id="headerStats">
           <div class="stat-pill" title="방문 완료 / 전체 트릭컬 부스">
             <span class="stat-label">방문</span>
-            <strong id="visitedCount">0 / 93</strong>
+            <strong id="visitedCount">0 / 98</strong>
           </div>
           <div class="stat-pill fav-pill" title="찜한 부스 수">
             <span class="stat-label">찜</span>
@@ -80,6 +80,8 @@
         <div class="filter-chips">
           <button type="button" class="chip" data-filter="fav">★ 찜한 부스</button>
           <button type="button" class="chip" data-filter="hideVisited">미방문만</button>
+          <button type="button" class="chip" data-filter="sat">토요일</button>
+          <button type="button" class="chip" data-filter="sun">일요일</button>
         </div>
       </div>
     </header>
@@ -123,6 +125,7 @@
             <div class="detail-badges">
               <span class="zone-badge" id="detailZoneBadge">C구역</span>
               <span class="code-badge" id="detailCode">CC 15-16</span>
+              <span class="day-badge" id="detailDayBadge">양일</span>
             </div>
             <h2 id="detailName">부스명</h2>
           </div>
@@ -276,8 +279,8 @@
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-analytics-compat.js"></script>
 
-  <script src="data/firebase-config.js?v=1.2.1e"></script>
-  <script src="data/booths.js?v=1.2.1e"></script>
-  <script src="app.js?v=1.2.1e"></script>
+  <script src="data/firebase-config.js?v=1.2.1f"></script>
+  <script src="data/booths.js?v=1.2.1f"></script>
+  <script src="app.js?v=1.2.1f"></script>
 </body>
 </html>

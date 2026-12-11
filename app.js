@@ -56,7 +56,9 @@
     search: "",
     filters: {
       fav: false,
-      hideVisited: false
+      hideVisited: false,
+      sat: false,
+      sun: false
     },
     selectedId: null,
     user: loadUserState(),
@@ -100,6 +102,7 @@
     detailPanel: document.getElementById("detailPanel"),
     detailZoneBadge: document.getElementById("detailZoneBadge"),
     detailCode: document.getElementById("detailCode"),
+    detailDayBadge: document.getElementById("detailDayBadge"),
     detailName: document.getElementById("detailName"),
     detailBoothNameText: document.getElementById("detailBoothNameText"),
     detailArtist: document.getElementById("detailArtist"),
@@ -200,9 +203,16 @@
       name: approved.name !== undefined && approved.name !== "" ? approved.name : booth.name,
       artist: approved.artist !== undefined ? approved.artist : (booth.artist || ""),
       sns: approved.sns !== undefined ? approved.sns : (booth.sns || ""),
+      days: approved.days || booth.days || "양일",
       authorUids: Array.isArray(approved.authorUids) ? approved.authorUids : [],
       goods: normalizeGoodsList(rawGoods)
     };
+  }
+
+  function getDayBadgeClass(days) {
+    if (days === "토요일") return "is-sat";
+    if (days === "일요일") return "is-sun";
+    return "is-both";
   }
 
   function saveUserState() {
@@ -225,6 +235,11 @@
     }
     if (state.filters.fav && !state.user.favorites[info.id]) return false;
     if (state.filters.hideVisited && state.user.visited[info.id]) return false;
+    if (state.filters.sat && !state.filters.sun) {
+      if (info.days !== "양일" && info.days !== "토요일") return false;
+    } else if (state.filters.sun && !state.filters.sat) {
+      if (info.days !== "양일" && info.days !== "일요일") return false;
+    }
     return true;
   }
 
@@ -765,6 +780,7 @@
           <div class="card-badges">
             <span class="zone-badge">${info.zone}구역</span>
             <span class="code-badge">${escapeHtml(info.displayCode)}</span>
+            <span class="day-badge ${getDayBadgeClass(info.days)}">${escapeHtml(info.days)}</span>
           </div>
           <div class="card-status-icons">${favIcon} ${visIcon}</div>
         </div>
@@ -1045,6 +1061,10 @@
     const zoneLabelMap = { C: "청년부스 (C)", B: "전문부스 (B)", D: "성덕부스 (D)" };
     el.detailZoneBadge.textContent = zoneLabelMap[booth.zone] || `${booth.zone}구역`;
     el.detailCode.textContent = booth.displayCode;
+    if (el.detailDayBadge) {
+      el.detailDayBadge.textContent = booth.days || "양일";
+      el.detailDayBadge.className = `day-badge ${getDayBadgeClass(booth.days)}`;
+    }
     el.detailName.textContent = booth.name;
     el.detailBoothNameText.textContent = booth.name;
 

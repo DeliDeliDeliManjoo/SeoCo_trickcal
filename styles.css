@@ -1607,6 +1607,29 @@ html, body {
   border: 1px solid var(--border-strong);
 }
 
+.day-badge {
+  font-size: 11px;
+  font-weight: 800;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #eef6ff;
+  color: #1d4ed8;
+  border: 1px solid #bfdbfe;
+  white-space: nowrap;
+}
+
+.day-badge.is-sat {
+  background: #fef3c7;
+  color: #b45309;
+  border-color: #fde68a;
+}
+
+.day-badge.is-sun {
+  background: #fce7f3;
+  color: #be185d;
+  border-color: #fbcfe8;
+}
+
 .image-modal-caption {
   font-size: 13px;
   font-weight: 800;
